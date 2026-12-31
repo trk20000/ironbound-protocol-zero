@@ -1,0 +1,63 @@
+{
+  "appId": "com.ironboundstudio.protocolzero",
+  "productName": "Ironbound Protocol Zero",
+  "copyright": "Copyright © 2026 Ironbound Studio",
+  "directories": {
+    "output": "dist",
+    "buildResources": "steam_store_kit/capsules"
+  },
+  "extraMetadata": {
+    "main": "desktop/main.mjs"
+  },
+  "files": [
+    "package.json",
+    "desktop/**/*",
+    "game/**/*",
+    "server/**/*",
+    "assets/**/*",
+    "showcase/**/*",
+    "!server/data/*.tmp",
+    "!tests/**",
+    "!docs/**",
+    "!steam_pipe/**",
+    "!steam_store_kit/**",
+    "!production/**",
+    "!src/**",
+    "!**/*.log",
+    "!**/*.pdb"
+  ],
+  "asar": false,
+  "win": {
+    "target": [
+      {
+        "target": "dir",
+        "arch": ["x64"]
+      },
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "executableName": "IronboundProtocolZero"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true
+  },
+  "linux": {
+    "target": [
+      {
+        "target": "dir",
+        "arch": ["x64"]
+      },
+      {
+        "target": "AppImage",
+        "arch": ["x64"]
+      }
+    ],
+    "category": "Game",
+    "executableName": "IronboundProtocolZero"
+  }
+}

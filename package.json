@@ -1,18 +1,26 @@
 {
   "name": "ironbound-protocol-zero",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "IRONBOUND: PROTOCOL ZERO — Playable PC/Steam Squad-Based Tactical Mechanized Extraction & Territory Warfare Game with 60Hz Multiplayer Server, Gemini Live v1beta A.E.G.I.S. Tactical Overwatch & Steamworks SDK v1.61 Layer.",
   "private": true,
   "type": "module",
+  "main": "desktop/main.mjs",
   "engines": {
     "node": ">=20.0.0"
   },
   "scripts": {
     "start": "node server/index.mjs",
-    "test": "node tests/verify_full_game.mjs"
+    "test": "node tests/verify_full_game.mjs",
+    "desktop:dev": "electron desktop/main.mjs",
+    "build:steam": "electron-builder --config desktop/electron-builder.json --win dir",
+    "build:steam:linux": "electron-builder --config desktop/electron-builder.json --linux dir"
   },
   "dependencies": {
     "@google/genai": "^3.11.0"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
   },
   "keywords": [
     "ironbound-protocol-zero",

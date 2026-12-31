@@ -1,0 +1,15 @@
+"appbuild"
+{
+	"appid" "<YOUR_STEAM_APP_ID>"
+	"desc" "IRONBOUND: PROTOCOL ZERO v2.0.0 — Windows 64-Bit SteamPipe Depot Build"
+	"buildoutput" "./output"
+	"contentroot" ".."
+	"setlive" "default"
+	"preview" "0"
+	"local" ""
+
+	"depots"
+	{
+		"<YOUR_WINDOWS_DEPOT_ID>" "depot_build_windows.vdf"
+	}
+}

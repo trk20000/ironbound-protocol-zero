@@ -1,0 +1,23 @@
+"DepotBuildConfig"
+{
+	"DepotID" "<YOUR_WINDOWS_DEPOT_ID>"
+
+	"FileMapping"
+	{
+		"LocalPath" "dist/win-unpacked/*"
+		"DepotPath" "."
+		"recursive" "1"
+	}
+
+	"FileMapping"
+	{
+		"LocalPath" "server/steam_input_manifest.vdf"
+		"DepotPath" "steam_input_manifest.vdf"
+		"recursive" "0"
+	}
+
+	"FileExclusion" "*.pdb"
+	"FileExclusion" "*.log"
+	"FileExclusion" "*.map"
+	"FileExclusion" "server/data/*.tmp"
+}

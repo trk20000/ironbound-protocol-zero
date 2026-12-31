@@ -1,7 +1,10 @@
 # Dependencies & build output
 node_modules/
+dist/
 src/tactical_voice_ai/node_modules/
 src/tactical_voice_ai/dist/
+steam_pipe/output/
+steam_pipe/tmp_build/
 
 # Logs & temporary runtime files
 *.log
