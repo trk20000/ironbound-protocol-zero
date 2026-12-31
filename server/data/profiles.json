@@ -1,0 +1,272 @@
+{
+  "VANGUARD-01": {
+    "operatorId": "VANGUARD-01",
+    "operatorName": "VANGUARD-01",
+    "xp": 0,
+    "rank": 1,
+    "roleLevels": {
+      "BREACHER": 1,
+      "ENGINEER": 1,
+      "RECON": 1,
+      "COMMANDER": 1
+    },
+    "currencies": {
+      "salvageScrap": 600,
+      "zeroPointCores": 2,
+      "aegisCredits": 500,
+      "warMedals": 45
+    },
+    "weeklyEarnedAC": 0,
+    "selectedRole": "COMMANDER",
+    "equippedAttachments": {},
+    "equippedFrame": "BULWARK",
+    "unlockedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedSkins": {},
+    "battleScars": {
+      "BULWARK": 0,
+      "STRIDER": 0,
+      "ANVIL": 0,
+      "GOLIATH": 0
+    },
+    "unlockedWarbonds": [
+      "wb_protocol_initiate"
+    ],
+    "claimedWarbondNodes": [],
+    "ownedStoreCosmetics": [],
+    "rankedSR": 1550,
+    "regimentContribution": 0,
+    "matchHistory": [],
+    "achievements": [],
+    "updatedAt": "2026-12-31T13:30:15.613Z"
+  },
+  "verify_op_1798725058339": {
+    "operatorId": "verify_op_1798725058339",
+    "operatorName": "ARCHON-TEST",
+    "xp": 0,
+    "rank": 24,
+    "roleLevels": {
+      "BREACHER": 1,
+      "ENGINEER": 1,
+      "RECON": 1,
+      "COMMANDER": 1
+    },
+    "currencies": {
+      "salvageScrap": 4200,
+      "zeroPointCores": 9,
+      "aegisCredits": 850,
+      "warMedals": 90
+    },
+    "weeklyEarnedAC": 350,
+    "selectedRole": "COMMANDER",
+    "equippedAttachments": {},
+    "equippedFrame": "BULWARK",
+    "unlockedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedSkins": {},
+    "battleScars": {
+      "BULWARK": 0,
+      "STRIDER": 0,
+      "ANVIL": 0,
+      "GOLIATH": 0
+    },
+    "unlockedWarbonds": [
+      "wb_protocol_initiate"
+    ],
+    "claimedWarbondNodes": [],
+    "ownedStoreCosmetics": [],
+    "rankedSR": 2150,
+    "regimentContribution": 0,
+    "matchHistory": [],
+    "achievements": [],
+    "updatedAt": "2026-12-31T13:50:58.348Z"
+  },
+  "verify_op_1798725173690": {
+    "operatorId": "verify_op_1798725173690",
+    "operatorName": "ARCHON-TEST",
+    "xp": 0,
+    "rank": 24,
+    "roleLevels": {
+      "BREACHER": 1,
+      "ENGINEER": 1,
+      "RECON": 1,
+      "COMMANDER": 1
+    },
+    "currencies": {
+      "salvageScrap": 4200,
+      "zeroPointCores": 9,
+      "aegisCredits": 850,
+      "warMedals": 90
+    },
+    "weeklyEarnedAC": 350,
+    "selectedRole": "COMMANDER",
+    "equippedAttachments": {},
+    "equippedFrame": "BULWARK",
+    "unlockedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedSkins": {},
+    "battleScars": {
+      "BULWARK": 0,
+      "STRIDER": 0,
+      "ANVIL": 0,
+      "GOLIATH": 0
+    },
+    "unlockedWarbonds": [
+      "wb_protocol_initiate"
+    ],
+    "claimedWarbondNodes": [],
+    "ownedStoreCosmetics": [],
+    "rankedSR": 2150,
+    "regimentContribution": 0,
+    "matchHistory": [],
+    "achievements": [],
+    "updatedAt": "2026-12-31T13:52:53.701Z"
+  },
+  "verify_op_1798725213918": {
+    "operatorId": "verify_op_1798725213918",
+    "operatorName": "ARCHON-TEST",
+    "xp": 0,
+    "rank": 24,
+    "roleLevels": {
+      "BREACHER": 1,
+      "ENGINEER": 1,
+      "RECON": 1,
+      "COMMANDER": 1
+    },
+    "currencies": {
+      "salvageScrap": 4200,
+      "zeroPointCores": 9,
+      "aegisCredits": 850,
+      "warMedals": 90
+    },
+    "weeklyEarnedAC": 350,
+    "selectedRole": "COMMANDER",
+    "equippedAttachments": {},
+    "equippedFrame": "BULWARK",
+    "unlockedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedSkins": {},
+    "battleScars": {
+      "BULWARK": 0,
+      "STRIDER": 0,
+      "ANVIL": 0,
+      "GOLIATH": 0
+    },
+    "unlockedWarbonds": [
+      "wb_protocol_initiate"
+    ],
+    "claimedWarbondNodes": [],
+    "ownedStoreCosmetics": [],
+    "rankedSR": 2150,
+    "regimentContribution": 0,
+    "matchHistory": [],
+    "achievements": [],
+    "updatedAt": "2026-12-31T13:53:33.945Z"
+  },
+  "verify_op_1798725239588": {
+    "operatorId": "verify_op_1798725239588",
+    "operatorName": "ARCHON-TEST",
+    "xp": 0,
+    "rank": 24,
+    "roleLevels": {
+      "BREACHER": 1,
+      "ENGINEER": 1,
+      "RECON": 1,
+      "COMMANDER": 1
+    },
+    "currencies": {
+      "salvageScrap": 4200,
+      "zeroPointCores": 9,
+      "aegisCredits": 850,
+      "warMedals": 90
+    },
+    "weeklyEarnedAC": 350,
+    "selectedRole": "COMMANDER",
+    "equippedAttachments": {},
+    "equippedFrame": "BULWARK",
+    "unlockedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedSkins": {},
+    "battleScars": {
+      "BULWARK": 0,
+      "STRIDER": 0,
+      "ANVIL": 0,
+      "GOLIATH": 0
+    },
+    "unlockedWarbonds": [
+      "wb_protocol_initiate"
+    ],
+    "claimedWarbondNodes": [],
+    "ownedStoreCosmetics": [],
+    "rankedSR": 2150,
+    "regimentContribution": 0,
+    "matchHistory": [],
+    "achievements": [],
+    "updatedAt": "2026-12-31T13:53:59.601Z"
+  },
+  "verify_op_1798725361963": {
+    "operatorId": "verify_op_1798725361963",
+    "operatorName": "ARCHON-TEST",
+    "xp": 0,
+    "rank": 24,
+    "roleLevels": {
+      "BREACHER": 1,
+      "ENGINEER": 1,
+      "RECON": 1,
+      "COMMANDER": 1
+    },
+    "currencies": {
+      "salvageScrap": 4200,
+      "zeroPointCores": 9,
+      "aegisCredits": 850,
+      "warMedals": 90
+    },
+    "weeklyEarnedAC": 350,
+    "selectedRole": "COMMANDER",
+    "equippedAttachments": {},
+    "equippedFrame": "BULWARK",
+    "unlockedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedSkins": {},
+    "battleScars": {
+      "BULWARK": 0,
+      "STRIDER": 0,
+      "ANVIL": 0,
+      "GOLIATH": 0
+    },
+    "unlockedWarbonds": [
+      "wb_protocol_initiate"
+    ],
+    "claimedWarbondNodes": [],
+    "ownedStoreCosmetics": [],
+    "rankedSR": 2150,
+    "regimentContribution": 0,
+    "matchHistory": [],
+    "achievements": [],
+    "updatedAt": "2026-12-31T13:56:01.981Z"
+  }
+}

@@ -1,0 +1,173 @@
+"In Game Actions"
+{
+	"actions"
+	{
+		"Infantry_Tactical"
+		{
+			"title"					"#Set_Infantry_Tactical"
+			"StickPadGyro"
+			{
+				"Move"
+				{
+					"title"			"#Action_Move"
+					"input_mode"	"joystick_move"
+				}
+				"AimCamera"
+				{
+					"title"			"#Action_AimCamera"
+					"input_mode"	"absolute_mouse"
+				}
+				"AimGyro"
+				{
+					"title"			"#Action_AimGyro"
+					"input_mode"	"absolute_mouse"
+				}
+			}
+			"AnalogTrigger"
+			{
+				"FireTriggerAnalog"	"#Action_FireTriggerAnalog"
+			}
+			"Button"
+			{
+				"FirePrimary"			"#Action_FirePrimary"
+				"AltFire_ADS"			"#Action_AltFire_ADS"
+				"SprintThruster"		"#Action_SprintThruster"
+				"ActiveCoolantPurge"	"#Action_ActiveCoolantPurge"
+				"RoleAbility_Q"			"#Action_RoleAbility_Q"
+				"RoleAbility_E"			"#Action_RoleAbility_E"
+				"Ultimate_F"			"#Action_Ultimate_F"
+				"DeployOrEmbarkMech"	"#Action_DeployOrEmbarkMech"
+				"StratagemRadialWheel"	"#Action_StratagemRadialWheel"
+				"AegisVoicePTT"			"#Action_AegisVoicePTT"
+				"AegisImmediateBargeIn"	"#Action_AegisImmediateBargeIn"
+				"SquadOrder_Follow"		"#Action_SquadOrder_Follow"
+				"SquadOrder_Hold"		"#Action_SquadOrder_Hold"
+				"SquadOrder_Assault"	"#Action_SquadOrder_Assault"
+				"SquadOrder_Focus"		"#Action_SquadOrder_Focus"
+				"InteractVaultOrBunker"	"#Action_InteractVaultOrBunker"
+			}
+		}
+		"Vanguard_Frame_Cockpit"
+		{
+			"title"					"#Set_Vanguard_Frame_Cockpit"
+			"StickPadGyro"
+			{
+				"ChassisLocomotion"
+				{
+					"title"			"#Action_ChassisLocomotion"
+					"input_mode"	"joystick_move"
+				}
+				"TurretGimbalAim"
+				{
+					"title"			"#Action_TurretGimbalAim"
+					"input_mode"	"absolute_mouse"
+				}
+				"TurretGyroFineAim"
+				{
+					"title"			"#Action_TurretGyroFineAim"
+					"input_mode"	"absolute_mouse"
+				}
+			}
+			"Button"
+			{
+				"MechPrimaryCannon"		"#Action_MechPrimaryCannon"
+				"MechSecondaryOrdnance"	"#Action_MechSecondaryOrdnance"
+				"VortexShieldOrJumpJet"	"#Action_VortexShieldOrJumpJet"
+				"SiegeAnchorFOB"		"#Action_SiegeAnchorFOB"
+				"HotSwapCorePurge"		"#Action_HotSwapCorePurge"
+				"DisembarkFrame"		"#Action_DisembarkFrame"
+				"AegisVoicePTT"			"#Action_AegisVoicePTT"
+			}
+		}
+		"Orbital_Command_Map"
+		{
+			"title"					"#Set_Orbital_Command_Map"
+			"StickPadGyro"
+			{
+				"MapCursor"
+				{
+					"title"			"#Action_MapCursor"
+					"input_mode"	"absolute_mouse"
+				}
+			}
+			"Button"
+			{
+				"ConfirmOrbitalStrike"	"#Action_ConfirmOrbitalStrike"
+				"DangerCloseOverride"	"#Action_DangerCloseOverride"
+				"ScanSectorLIDAR"		"#Action_ScanSectorLIDAR"
+				"DesignateDropLZ"		"#Action_DesignateDropLZ"
+				"CloseCommandMap"		"#Action_CloseCommandMap"
+			}
+		}
+		"Hangar_Menu"
+		{
+			"title"					"#Set_Hangar_Menu"
+			"StickPadGyro"
+			{
+				"MenuCursor"
+				{
+					"title"			"#Action_MenuCursor"
+					"input_mode"	"absolute_mouse"
+				}
+			}
+			"Button"
+			{
+				"MenuSelect"			"#Action_MenuSelect"
+				"MenuBack"				"#Action_MenuBack"
+				"NextTab"				"#Action_NextTab"
+				"PrevTab"				"#Action_PrevTab"
+				"ReadyOrbitalDrop"		"#Action_ReadyOrbitalDrop"
+			}
+		}
+	}
+	"localization"
+	{
+		"english"
+		{
+			"Set_Infantry_Tactical"			"Infantry Tactical Combat"
+			"Set_Vanguard_Frame_Cockpit"	"Vanguard Frame & APC Cockpit"
+			"Set_Orbital_Command_Map"		"A.E.G.I.S. Orbital Command Map"
+			"Set_Hangar_Menu"				"Command Hangar & Warbonds Hub"
+			"Action_Move"					"Move Operator"
+			"Action_AimCamera"				"Aim Weapon (Trackpad / Stick)"
+			"Action_AimGyro"				"Precision Gyro Aim (ADS)"
+			"Action_FirePrimary"			"Fire Primary Weapon"
+			"Action_AltFire_ADS"			"Aim Down Sights / Directional Shield"
+			"Action_SprintThruster"			"Exo-Rig Sprint / Dash"
+			"Action_ActiveCoolantPurge"		"Active Coolant Purge (90-99% Heat) / Reload"
+			"Action_RoleAbility_Q"			"Primary Squad Role Gadget (Q)"
+			"Action_RoleAbility_E"			"Secondary Squad Role Gadget (E)"
+			"Action_Ultimate_F"				"Overdrive / Orbital Ultimate (F)"
+			"Action_DeployOrEmbarkMech"		"Call In / Embark Vanguard Frame (V)"
+			"Action_StratagemRadialWheel"	"Overwatch Stratagem Wheel (0.18s)"
+			"Action_AegisVoicePTT"			"A.E.G.I.S. Gemini Live Push-to-Talk (T)"
+			"Action_AegisImmediateBargeIn"	"A.E.G.I.S. Urgent Barge-In Alert"
+			"Action_SquadOrder_Follow"		"Squad Order: Regroup & Follow (1)"
+			"Action_SquadOrder_Hold"		"Squad Order: Fortify & Hold Sector (2)"
+			"Action_SquadOrder_Assault"		"Squad Order: Breach & Assault (3)"
+			"Action_SquadOrder_Focus"		"Squad Order: Focus Painted Target (4)"
+			"Action_InteractVaultOrBunker"	"Breach ZPC Vault / Dual-Key AC Bunker"
+			"Action_ChassisLocomotion"		"Chassis Throttle & Strafe"
+			"Action_TurretGimbalAim"		"Turret Gimbal Aim"
+			"Action_TurretGyroFineAim"		"Turret Gyro Stabilization"
+			"Action_MechPrimaryCannon"		"Fire Main Mech Cannon (35mm / Railgun)"
+			"Action_MechSecondaryOrdnance"	"Fire Howitzer / Missile Salvo"
+			"Action_VortexShieldOrJumpJet"	"Vortex Shield (Bulwark) / Jump-Jets (Strider)"
+			"Action_SiegeAnchorFOB"			"Deploy MCV-9 Anvil Siege Anchor FOB"
+			"Action_HotSwapCorePurge"		"Vent Reactor Core Heat"
+			"Action_DisembarkFrame"			"Disembark Vanguard Frame"
+			"Action_MapCursor"				"Sector Grid Cursor"
+			"Action_ConfirmOrbitalStrike"	"Authorize Orbital Strike"
+			"Action_DangerCloseOverride"	"Confirm Danger-Close Override (<35m)"
+			"Action_ScanSectorLIDAR"		"Pulse Sector Threat Scan"
+			"Action_DesignateDropLZ"		"Lock Vanguard Frame Drop LZ"
+			"Action_CloseCommandMap"		"Return to Combat HUD"
+			"Action_MenuCursor"				"Hangar Cursor"
+			"Action_MenuSelect"				"Confirm / Equip"
+			"Action_MenuBack"				"Back / Cancel"
+			"Action_NextTab"				"Next Hangar Bay Tab (R1)"
+			"Action_PrevTab"				"Previous Hangar Bay Tab (L1)"
+			"Action_ReadyOrbitalDrop"		"Launch Orbital Drop Pod"
+		}
+	}
+}

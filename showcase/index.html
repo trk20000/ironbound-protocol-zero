@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IRONBOUND: PROTOCOL ZERO — Interactive Visual Identity &amp; Tactical HUD Showcase</title>
+  <style>
+    :root {
+      --bg-obsidian: #0B0E14;
+      --bg-deep: #07090E;
+      --card-gunmetal: #131924;
+      --card-elevated: #1A2232;
+      --fg-titanium: #E2E8F0;
+      --fg-slate: #94A3B8;
+      --fg-muted: #64748B;
+      --border-steel: #243044;
+      --accent-amber: #F59E0B;
+      --accent-amber-fg: #0B0E14;
+      --telemetry-cyan: #06B6D4;
+      --telemetry-cyan-bright: #22D3EE;
+      --threat-crimson: #EF4444;
+      --extract-emerald: #10B981;
+      --font-display: 'Chakra Petch', 'Rajdhani', 'Bahnschrift', 'DIN Alternate', 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace;
+      --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Color-Vision Deficiency (CVD) Accessibility Presets */
+    body[data-cvd="deuteranopia"] {
+      --accent-amber: #FACC15;
+      --telemetry-cyan: #38BDF8;
+      --telemetry-cyan-bright: #7DD3FC;
+      --threat-crimson: #EC4899;
+      --extract-emerald: #A5F3FC;
+    }
+    body[data-cvd="protanopia"] {
+      --accent-amber: #EAB308;
+      --telemetry-cyan: #60A5FA;
+      --telemetry-cyan-bright: #93C5FD;
+      --threat-crimson: #F43F5E;
+      --extract-emerald: #C084FC;
+    }
+    body[data-cvd="tritanopia"] {
+      --accent-amber: #22D3EE;
+      --telemetry-cyan: #2DD4BF;
+      --telemetry-cyan-bright: #5EEAD4;
+      --threat-crimson: #FB7185;
+      --extract-emerald: #A3E635;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-obsidian);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.09) 0%, transparent 48%),
+        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+      color: var(--fg-titanium);
+      font-family: var(--font-body);
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums slashed-zero;
+    }
+
+    /* Top Telemetry Sticky Bar */
+    .top-nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(11, 14, 20, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-steel);
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand-mini {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-hex {
+      width: 30px;
+      height: 30px;
+      background: var(--accent-amber);
+      clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+      display: grid;
+      place-items: center;
+      color: var(--bg-obsidian);
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 0.85rem;
+    }
+
+    .brand-mini-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      font-size: 1rem;
+      text-transform: uppercase;
+    }
+
+    .brand-mini-sub {
+      color: var(--accent-amber);
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      display: block;
+    }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .nav-btn {
+      background: var(--card-gunmetal);
+      color: var(--fg-titanium);
+      border: 1px solid var(--border-steel);
+      padding: 0.45rem 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .nav-btn:hover, .nav-btn.active {
+      border-color: var(--accent-amber);
+      color: var(--accent-amber);
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    .cvd-select {
+      background: var(--bg-deep);
+      color: var(--telemetry-cyan-bright);
+      border: 1px solid var(--telemetry-cyan);
+      padding: 0.42rem 0.65rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      cursor: pointer;
+    }
+
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 3rem;
+    }
+
+    /* Hero Banner */
+    .hero {
+      background: linear-gradient(135deg, rgba(19, 25, 36, 0.96), rgba(11, 14, 20, 0.98));
+      border: 1px solid var(--border-steel);
+      border-left: 4px solid var(--accent-amber);
+      padding: 2rem;
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 2rem;
+      align-items: center;
+      position: relative;
+    }
+
+    @media (max-width: 960px) {
+      .hero {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .logo-frame {
+      background: var(--bg-deep);
+      border: 1px solid var(--border-steel);
+      padding: 0.75rem;
+      width: 100%;
+    }
+
+    .logo-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .pill {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 0.25rem 0.6rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--border-steel);
+      background: var(--bg-obsidian);
+    }
+
+    .pill.amber {
+      border-color: var(--accent-amber);
+      color: var(--accent-amber);
+    }
+
+    .pill.cyan {
+      border-color: var(--telemetry-cyan);
+      color: var(--telemetry-cyan-bright);
+    }
+
+    .pill.emerald {
+      border-color: var(--extract-emerald);
+      color: var(--extract-emerald);
+    }
+
+    .hero-tagline {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--fg-titanium);
+    }
+
+    .hero-desc {
+      color: var(--fg-slate);
+      font-size: 0.94rem;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 0.25rem;
+    }
+
+    .btn-primary {
+      background: var(--accent-amber);
+      color: var(--accent-amber-fg);
+      border: none;
+      padding: 0.7rem 1.25rem;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 0.88rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--card-elevated);
+      color: var(--telemetry-cyan-bright);
+      border: 1px solid var(--telemetry-cyan);
+      padding: 0.7rem 1.15rem;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    /* Section Headers */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+      border-bottom: 1px solid var(--border-steel);
+      padding-bottom: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--accent-amber);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* ============================================================ */
+    /* INTERACTIVE LIVE COMBAT HUD SIMULATOR                        */
+    /* ============================================================ */
+    .hud-controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-bottom: 1rem;
+      background: var(--card-gunmetal);
+      border: 1px solid var(--border-steel);
+      padding: 0.85rem;
+      align-items: center;
+    }
+
+    .sim-btn {
+      background: var(--bg-obsidian);
+      color: var(--fg-titanium);
+      border: 1px solid var(--border-steel);
+      padding: 0.48rem 0.82rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: all 0.14s ease;
+    }
+
+    .sim-btn:hover {
+      border-color: var(--accent-amber);
+      color: var(--accent-amber);
+    }
+
+    .sim-btn.active-toggle {
+      background: rgba(6, 182, 212, 0.16);
+      border-color: var(--telemetry-cyan);
+      color: var(--telemetry-cyan-bright);
+    }
+
+    .sim-btn.danger {
+      border-color: var(--threat-crimson);
+      color: var(--threat-crimson);
+    }
+
+    .sim-btn.amber {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: var(--accent-amber);
+      color: var(--accent-amber);
+    }
+
+    .hud-viewport-wrap {
+      display: flex;
+      justify-content: center;
+      background: #05070B;
+      border: 1px solid var(--border-steel);
+      padding: 1rem;
+    }
+
+    .hud-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-width: 1280px;
+      background:
+        radial-gradient(circle at 58% 44%, rgba(245, 158, 11, 0.14) 0%, rgba(6, 182, 212, 0.05) 32%, rgba(7, 9, 14, 0.95) 78%),
+        linear-gradient(180deg, #0D131F 0%, #161C28 52%, #0B0E14 100%);
+      border: 2px solid #2A364B;
+      overflow: hidden;
+      user-select: none;
+      transition: aspect-ratio 0.25s ease, max-width 0.25s ease;
+    }
+
+    .hud-viewport.steam-deck {
+      aspect-ratio: 16 / 10;
+      max-width: 1040px;
+      border-color: var(--telemetry-cyan);
+    }
+
+    .hud-viewport.mech-mode {
+      box-shadow: inset 0 0 0 6px rgba(245, 158, 11, 0.28), inset 0 0 70px rgba(245, 158, 11, 0.14);
+    }
+
+    .hud-viewport.suppressed {
+      box-shadow: inset 0 0 95px rgba(239, 68, 68, 0.42);
+    }
+
+    /* Animated tactical background grid inside HUD */
+    .hud-world-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* Zone 1: Top Center Compass */
+    .hud-compass {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(48%, 540px);
+      background: rgba(19, 25, 36, 0.88);
+      border: 1px solid var(--border-steel);
+      padding: 0.45rem 0.85rem;
+      text-align: center;
+    }
+
+    .compass-strip {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--fg-slate);
+      border-bottom: 1px solid #243044;
+      padding-bottom: 0.25rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .phase-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.74rem;
+    }
+
+    .phase-badge {
+      padding: 0.12rem 0.45rem;
+      background: var(--accent-amber);
+      color: var(--bg-obsidian);
+      font-weight: 800;
+    }
+
+    /* Zone 2: Top Left Gemini Live A.E.G.I.S. Comms */
+    .hud-aegis {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      width: min(28%, 330px);
+      background: rgba(19, 25, 36, 0.9);
+      border: 1px solid var(--telemetry-cyan);
+      border-left: 4px solid var(--telemetry-cyan);
+      padding: 0.55rem 0.75rem;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .hud-aegis.speaking {
+      border-color: var(--accent-amber);
+      border-left-color: var(--accent-amber);
+    }
+
+    .aegis-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      color: var(--telemetry-cyan-bright);
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+    }
+
+    .wave-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 14px;
+    }
+
+    .wave-bars span {
+      width: 3px;
+      background: var(--telemetry-cyan-bright);
+      height: 4px;
+      transition: height 0.15s ease;
+    }
+
+    .hud-aegis.speaking .wave-bars span:nth-child(1) { height: 12px; background: var(--accent-amber); }
+    .hud-aegis.speaking .wave-bars span:nth-child(2) { height: 7px; }
+    .hud-aegis.speaking .wave-bars span:nth-child(3) { height: 14px; background: var(--accent-amber); }
+    .hud-aegis.speaking .wave-bars span:nth-child(4) { height: 9px; }
+    .hud-aegis.speaking .wave-bars span:nth-child(5) { height: 13px; background: var(--accent-amber); }
+
+    .aegis-quote {
+      font-size: 0.8rem;
+      color: var(--fg-titanium);
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    .aegis-tool {
+      font-size: 0.68rem;
+      color: var(--fg-slate);
+    }
+
+    /* Zone 3: Top Right Radar & Objectives */
+    .hud-radar-box {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      width: min(27%, 310px);
+      background: rgba(19, 25, 36, 0.9);
+      border: 1px solid var(--border-steel);
+      padding: 0.55rem;
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 0.65rem;
+      align-items: center;
+    }
+
+    .mini-radar {
+      width: 96px;
+      height: 96px;
+      background: var(--bg-obsidian);
+      border: 1px solid #334155;
+      border-radius: 50%;
+      position: relative;
+    }
+
+    .radar-sweep {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, rgba(6, 182, 212, 0.28) 0deg, transparent 70deg);
+      animation: radarSpin 3.6s linear infinite;
+    }
+
+    @keyframes radarSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Zone 4: Center Diegetic Reticle */
+    .hud-reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 240px;
+      height: 150px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .threat-chevron {
+      position: absolute;
+      right: -28px;
+      color: var(--threat-crimson);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 800;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+
+    .hud-viewport.suppressed .threat-chevron {
+      opacity: 1;
+    }
+
+    /* World-Space 3D Target Ping */
+    .world-ping {
+      position: absolute;
+      top: 37%;
+      left: 62%;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .ping-diamond {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid var(--accent-amber);
+      transform: rotate(45deg);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+    }
+
+    .ping-card {
+      background: rgba(11, 14, 20, 0.92);
+      border: 1px solid var(--accent-amber);
+      padding: 0.25rem 0.55rem;
+      font-size: 0.72rem;
+    }
+
+    /* Zone 5: Bottom Left Squad & Vitals */
+    .hud-vitals {
+      position: absolute;
+      bottom: 14px;
+      left: 16px;
+      width: min(30%, 340px);
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .ally-row {
+      background: rgba(19, 25, 36, 0.86);
+      border-left: 3px solid var(--telemetry-cyan);
+      padding: 0.22rem 0.55rem;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+    }
+
+    .player-plate {
+      background: rgba(19, 25, 36, 0.94);
+      border: 1px solid var(--border-steel);
+      border-left: 5px solid var(--accent-amber);
+      padding: 0.55rem 0.75rem;
+    }
+
+    .armor-segments {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin: 0.35rem 0;
+    }
+
+    .armor-seg {
+      height: 7px;
+      background: #1E293B;
+    }
+
+    .armor-seg.filled {
+      background: var(--telemetry-cyan-bright);
+    }
+
+    .hp-bar {
+      height: 10px;
+      background: #0B0E14;
+      border: 1px solid #334155;
+    }
+
+    .hp-fill {
+      height: 100%;
+      background: var(--fg-titanium);
+      width: 100%;
+      transition: width 0.2s ease;
+    }
+
+    /* Zone 6: Bottom Right Ballistics & Mech Call-in */
+    .hud-weapon-box {
+      position: absolute;
+      bottom: 14px;
+      right: 16px;
+      width: min(31%, 360px);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.4rem;
+    }
+
+    .mech-banner {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1.5px solid var(--accent-amber);
+      padding: 0.32rem 0.7rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent-amber);
+      letter-spacing: 0.08em;
+    }
+
+    .weapon-card {
+      width: 100%;
+      background: rgba(19, 25, 36, 0.94);
+      border: 1px solid var(--border-steel);
+      padding: 0.55rem 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .ammo-big {
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: var(--accent-amber);
+      line-height: 1;
+    }
+
+    /* ============================================================ */
+    /* SQUAD ROLE & VANGUARD FRAME CONFIGURATOR                     */
+    /* ============================================================ */
+    .config-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 1fr;
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 1024px) {
+      .config-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--card-gunmetal);
+      border: 1px solid var(--border-steel);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .panel-title {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-amber);
+      border-bottom: 1px solid var(--border-steel);
+      padding-bottom: 0.5rem;
+    }
+
+    .selector-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .select-card {
+      background: var(--bg-obsidian);
+      border: 1px solid var(--border-steel);
+      padding: 0.75rem 0.9rem;
+      text-align: left;
+      color: var(--fg-titanium);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .select-card:hover, .select-card.selected {
+      border-color: var(--accent-amber);
+      border-left: 4px solid var(--accent-amber);
+      background: rgba(245, 158, 11, 0.08);
+    }
+
+    .select-card.selected-cyan {
+      border-color: var(--telemetry-cyan);
+      border-left: 4px solid var(--telemetry-cyan);
+      background: rgba(6, 182, 212, 0.09);
+    }
+
+    .select-card-name {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .select-card-sub {
+      font-size: 0.78rem;
+      color: var(--fg-slate);
+      margin-top: 0.2rem;
+    }
+
+    .stat-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .stat-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--fg-slate);
+    }
+
+    .stat-track {
+      height: 8px;
+      background: var(--bg-obsidian);
+      border: 1px solid var(--border-steel);
+    }
+
+    .stat-bar {
+      height: 100%;
+      background: var(--accent-amber);
+      transition: width 0.25s ease;
+    }
+
+    .stat-bar.cyan {
+      background: var(--telemetry-cyan-bright);
+    }
+
+    .synergy-box {
+      background: rgba(6, 182, 212, 0.09);
+      border: 1px solid var(--telemetry-cyan);
+      padding: 0.85rem;
+      font-size: 0.84rem;
+    }
+
+    /* ============================================================ */
+    /* ARTWORK GALLERY & STEAM CAPSULE PREVIEW                      */
+    /* ============================================================ */
+    .art-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 860px) {
+      .art-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .art-card {
+      background: var(--card-gunmetal);
+      border: 1px solid var(--border-steel);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .art-card img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: var(--bg-deep);
+      border-bottom: 1px solid var(--border-steel);
+      cursor: zoom-in;
+    }
+
+    .art-caption {
+      padding: 0.9rem 1.1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    /* Steam Store Capsule Preview Grid */
+    .steam-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 1.5rem;
+      background: #171A21;
+      border: 1px solid #2A475E;
+      padding: 1.5rem;
+    }
+
+    @media (max-width: 920px) {
+      .steam-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .steam-capsule-header {
+      width: 100%;
+      max-width: 460px;
+      aspect-ratio: 460 / 215;
+      position: relative;
+      border: 1px solid #3D5A73;
+      overflow: hidden;
+      background: var(--bg-obsidian);
+    }
+
+    .steam-capsule-header img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .steam-small-capsule {
+      width: 231px;
+      height: 87px;
+      border: 1px solid #3D5A73;
+      border-left: 4px solid var(--accent-amber);
+      background: linear-gradient(90deg, #0B0E14 0%, #162030 100%);
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.5rem 0.75rem;
+    }
+
+    .edition-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .edition-table th, .edition-table td {
+      border: 1px solid var(--border-steel);
+      padding: 0.6rem 0.75rem;
+      text-align: left;
+    }
+
+    .edition-table th {
+      background: var(--bg-obsidian);
+      font-family: var(--font-mono);
+      color: var(--accent-amber);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+    }
+
+    /* Lightbox Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: rgba(7, 9, 14, 0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox img {
+      max-width: 94vw;
+      max-height: 88vh;
+      border: 2px solid var(--accent-amber);
+    }
+  </style>
+</head>
+<body data-cvd="default">
+
+  <!-- Sticky Telemetry Top Bar -->
+  <header class="top-nav">
+    <div class="brand-mini">
+      <div class="brand-hex">0</div>
+      <div>
+        <span class="brand-mini-title">IRONBOUND: PROTOCOL ZERO</span>
+        <span class="brand-mini-sub mono">UI/UX &amp; VISUAL IDENTITY PROTOTYPE // REV 4.2</span>
+      </div>
+    </div>
+    <nav class="nav-links">
+      <a href="#hud-sim" class="nav-btn active">Live Combat HUD</a>
+      <a href="#loadout-bay" class="nav-btn">Squad &amp; Mech Bay</a>
+      <a href="#visual-gallery" class="nav-btn">Official Artwork</a>
+      <a href="#steam-capsule" class="nav-btn">Steam Store &amp; Editions</a>
+      <label class="mono" style="font-size:0.72rem; color:var(--fg-slate); margin-left:0.35rem;">
+        CVD PALETTE:
+        <select id="cvdPicker" class="cvd-select" aria-label="Colorblind Accessibility Mode">
+          <option value="default">Default Tactical</option>
+          <option value="deuteranopia">Deuteranopia (Red-Green)</option>
+          <option value="protanopia">Protanopia (Red-Weak)</option>
+          <option value="tritanopia">Tritanopia (Blue-Yellow)</option>
+        </select>
+      </label>
+    </nav>
+  </header>
+
+  <main class="container">
+
+    <!-- 1. HERO & OFFICIAL VECTOR LOGO -->
+    <section class="hero">
+      <div class="logo-frame">
+        <img src="../assets/ironbound_logo.svg" alt="IRONBOUND: PROTOCOL ZERO Official Vector Logo" />
+      </div>
+      <div class="hero-meta">
+        <div class="pill-row">
+          <span class="pill amber">PC / Steam</span>
+          <span class="pill cyan">Steam Deck 1280×800 Verified</span>
+          <span class="pill emerald">4-Player Squads (4v4v4vE)</span>
+          <span class="pill">Ages 18–30</span>
+        </div>
+        <h1 class="hero-tagline">Four Squads. One Shattered Orbital Ring. Outthink. Outgun. Outlast.</h1>
+        <p class="hero-desc">
+          Tactical Brutalism meets High-Contrast Cassette-Futurism. Pilot towering <strong>Vanguard Frames</strong>, coordinate real-time voice intel via <strong>Gemini Live A.E.G.I.S. Overwatch</strong>, and extract volatile Zero-Point Cores across the fractured Meridian Orbital Ring.
+        </p>
+        <div class="cta-row">
+          <button class="btn-primary" onclick="document.getElementById('hud-sim').scrollIntoView({behavior:'smooth'})">Launch Tactical HUD Sim</button>
+          <button class="btn-secondary" onclick="document.getElementById('loadout-bay').scrollIntoView({behavior:'smooth'})">Configure Vanguard Frame</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. INTERACTIVE LIVE COMBAT HUD TELEMETRY PROTOTYPE -->
+    <section id="hud-sim">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">// DIEGETIC + PERIPHERAL TELEMETRY SANDBOX</div>
+          <h2 class="section-title">Interactive Combat HUD &amp; Gemini Live A.E.G.I.S. Simulator</h2>
+        </div>
+        <div class="mono" style="font-size:0.78rem; color:var(--telemetry-cyan-bright);" id="viewportSpecLabel">
+          ACTIVE SPEC: DESKTOP 1920×1080 (16:9) // UI BUDGET &lt; 0.25ms
+        </div>
+      </div>
+
+      <div class="hud-controls-bar">
+        <button class="sim-btn amber" id="btnFire">[LMB] Fire Burst / Heat+</button>
+        <button class="sim-btn" id="btnReload">[R] Tactical Reload</button>
+        <button class="sim-btn active-toggle" id="btnAegis">[V] Gemini Live A.E.G.I.S. Barge-In</button>
+        <button class="sim-btn danger" id="btnSuppress">Simulate Hostile Suppression</button>
+        <button class="sim-btn amber" id="btnMech">[X] Toggle VF-01 Mech Cockpit</button>
+        <button class="sim-btn" id="btnPhase">Advance Match Phase (1–3)</button>
+        <button class="sim-btn" id="btnDeck">Toggle Steam Deck 1280×800 (16:10)</button>
+      </div>
+
+      <div class="hud-viewport-wrap">
+        <div class="hud-viewport" id="hudViewport">
+          <!-- Simulated Foundry Tartarus Wireframe Horizon -->
+          <svg class="hud-world-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <pattern id="worldGrid" width="64" height="64" patternUnits="userSpaceOnUse">
+                <path d="M 64 0 L 0 0 0 64" fill="none" stroke="#94A3B8" stroke-width="0.6" stroke-opacity="0.09"/>
+              </pattern>
+            </defs>
+            <rect width="1280" height="720" fill="url(#worldGrid)"/>
+            <!-- Shattered Orbital Ring Sky Arch -->
+            <path d="M 120 -40 Q 680 220 1240 40" fill="none" stroke="#F59E0B" stroke-width="2" stroke-opacity="0.22" stroke-dasharray="22 10"/>
+            <path d="M 160 -20 Q 680 245 1250 70" fill="none" stroke="#06B6D4" stroke-width="1.2" stroke-opacity="0.2"/>
+            <!-- Industrial Foundry Catwalk Geometry -->
+            <line x1="0" y1="500" x2="1280" y2="500" stroke="#1E293B" stroke-width="1.5"/>
+            <polygon points="720,235 845,235 875,415 695,415" fill="#131924" fill-opacity="0.65" stroke="#334155" stroke-width="1.5"/>
+            <!-- Simulated Hostile Bulwark Mech Silhouette -->
+            <g transform="translate(790, 295)" stroke="#EF4444" stroke-width="1.5" fill="#0B0E14" fill-opacity="0.85">
+              <polygon points="-36,-38 36,-38 48,-8 38,44 -38,44 -48,-8"/>
+              <rect x="-18" y="-18" width="36" height="10" fill="#EF4444" stroke="none"/>
+            </g>
+            <!-- Central Foveal Sacred Sightcone Indicator -->
+            <ellipse cx="640" cy="360" rx="260" ry="155" fill="none" stroke="#06B6D4" stroke-opacity="0.2" stroke-dasharray="5 7"/>
+          </svg>
+
+          <!-- Zone 1: Top Center Compass -->
+          <div class="hud-compass mono">
+            <div class="compass-strip">
+              <span>NW 315</span>
+              <span>N 000</span>
+              <span style="color:var(--accent-amber); font-weight:700;">NE 042 [CORE VAULT]</span>
+              <span>E 090</span>
+              <span style="color:var(--threat-crimson);">SE 128 [HOSTILE]</span>
+            </div>
+            <div class="phase-row">
+              <span id="hudPhaseLabel" style="color:var(--telemetry-cyan-bright);">PHASE 2 // MECH ESCALATION</span>
+              <span class="phase-badge" id="hudTimer">06:42</span>
+              <span style="color:var(--fg-slate);">SQUADS: 03/04</span>
+            </div>
+          </div>
+
+          <!-- Zone 2: Top Left Gemini Live A.E.G.I.S. -->
+          <div class="hud-aegis speaking" id="hudAegisCard">
+            <div class="aegis-header mono">
+              <span>A.E.G.I.S. // GEMINI LIVE DUPLEX</span>
+              <div class="wave-bars"><span></span><span></span><span></span><span></span><span></span></div>
+            </div>
+            <div class="aegis-quote" id="aegisTranscript">"Hostile Bulwark 82m East—rear cryo-vent exposed. Target painted."</div>
+            <div class="aegis-tool mono" id="aegisToolCall">[PTT: V] mode:"immediate" // scan_sector_threats()</div>
+          </div>
+
+          <!-- Zone 3: Top Right Minimap & Directive -->
+          <div class="hud-radar-box mono">
+            <div class="mini-radar">
+              <div class="radar-sweep"></div>
+              <span style="position:absolute; top:44px; left:44px; width:7px; height:7px; background:#E2E8F0; border-radius:50%;"></span>
+              <span style="position:absolute; top:30px; left:58px; width:6px; height:6px; background:var(--telemetry-cyan-bright); border-radius:50%;"></span>
+              <span style="position:absolute; top:24px; left:66px; width:7px; height:7px; background:var(--threat-crimson); clip-path:polygon(50% 0,100% 100%,0 100%);"></span>
+            </div>
+            <div style="font-size:0.72rem; display:flex; flex-direction:column; gap:0.25rem;">
+              <strong style="color:var(--accent-amber);">FOUNDRY TARTARUS</strong>
+              <span>ZERO-CORES: <strong>01 / 02</strong></span>
+              <span style="color:var(--extract-emerald);">BEACON BRAVO: 184m</span>
+              <span style="color:var(--threat-crimson);" id="ewStatus">EW JAMMING: 12%</span>
+            </div>
+          </div>
+
+          <!-- Zone 4: Center Diegetic Crosshair & Micro-Arcs -->
+          <div class="hud-reticle">
+            <svg width="220" height="130" viewBox="0 0 220 130">
+              <!-- Left Rig Stability Arc -->
+              <path d="M 52 20 A 56 56 0 0 0 52 110" fill="none" stroke="#1E293B" stroke-width="5"/>
+              <path id="rigArc" d="M 52 28 A 56 56 0 0 0 52 110" fill="none" stroke="var(--telemetry-cyan-bright)" stroke-width="5"/>
+              <!-- Right Weapon Heat Arc -->
+              <path d="M 168 20 A 56 56 0 0 1 168 110" fill="none" stroke="#1E293B" stroke-width="5"/>
+              <path id="heatArc" d="M 168 78 A 56 56 0 0 1 168 110" fill="none" stroke="var(--accent-amber)" stroke-width="5"/>
+              <!-- Crosshair -->
+              <line x1="92" y1="65" x2="103" y2="65" stroke="#E2E8F0" stroke-width="2"/>
+              <line x1="117" y1="65" x2="128" y2="65" stroke="#E2E8F0" stroke-width="2"/>
+              <line x1="110" y1="47" x2="110" y2="58" stroke="#E2E8F0" stroke-width="2"/>
+              <line x1="110" y1="72" x2="110" y2="83" stroke="#E2E8F0" stroke-width="2"/>
+              <circle cx="110" cy="65" r="2.5" fill="var(--accent-amber)"/>
+            </svg>
+            <div class="threat-chevron">&gt;&gt; SUPPRESSED</div>
+          </div>
+
+          <!-- 3D Projected World-Space Ping -->
+          <div class="world-ping" id="worldPing">
+            <div class="ping-diamond"></div>
+            <div class="ping-card mono">
+              <div style="color:var(--accent-amber); font-weight:700;" id="pingTitle">VF-01 BULWARK [HOSTILE]</div>
+              <div style="color:var(--fg-titanium);" id="pingSub">82m // REAR VENT 34%</div>
+            </div>
+          </div>
+
+          <!-- Zone 5: Bottom Left Squad & Vitals -->
+          <div class="hud-vitals mono">
+            <div class="ally-row">
+              <span>[A2] KESTREL_09 // RECON-EW</span>
+              <span style="color:var(--telemetry-cyan-bright);">DRONE ACTV</span>
+            </div>
+            <div class="ally-row" style="border-left-color:var(--accent-amber);">
+              <span>[A3] VULCAN // ENGINEER</span>
+              <span style="color:var(--accent-amber);">VF-01 GUNNER</span>
+            </div>
+            <div class="player-plate">
+              <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                <strong id="hudOperatorTitle" style="font-family:var(--font-display); letter-spacing:0.08em; font-size:0.88rem;">[A1] OVERWATCH COMMANDER</strong>
+                <span id="hudHpNum" style="font-size:1.1rem; font-weight:800;">100 HP</span>
+              </div>
+              <div class="armor-segments" id="armorSegs">
+                <div class="armor-seg filled"></div>
+                <div class="armor-seg filled"></div>
+                <div class="armor-seg filled"></div>
+                <div class="armor-seg"></div>
+              </div>
+              <div class="hp-bar"><div class="hp-fill" id="hpFill"></div></div>
+            </div>
+          </div>
+
+          <!-- Zone 6: Bottom Right Weaponry & Vanguard Call-In -->
+          <div class="hud-weapon-box mono">
+            <div class="mech-banner" id="mechBanner">⬡ VF-01 BULWARK READY [KEY: X] // CORE 100%</div>
+            <div class="weapon-card">
+              <div>
+                <div id="weaponName" style="font-family:var(--font-display); font-weight:700; font-size:0.9rem;">MK-IV VANGUARD RIFLE</div>
+                <div id="heatReadout" style="font-size:0.72rem; color:var(--telemetry-cyan-bright);">HEAT: 24% // 7.62mm AP</div>
+              </div>
+              <div>
+                <span class="ammo-big" id="ammoMag">24</span>
+                <span style="color:var(--fg-slate); font-size:0.95rem;">/ 150</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. INTERACTIVE SQUAD ROLE & VANGUARD FRAME CONFIGURATOR -->
+    <section id="loadout-bay">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">// HANGAR ENGINEERING &amp; 4-PLAYER SYNERGY MATRIX</div>
+          <h2 class="section-title">Squad Role &amp; Vanguard Frame Loadout Configurator</h2>
+        </div>
+        <div class="mono" style="font-size:0.78rem; color:var(--fg-slate);">
+          ZERO PAY-TO-WIN // HORIZONTAL TACTICAL SIDEGRADES ONLY
+        </div>
+      </div>
+
+      <div class="config-grid">
+        <!-- Column 1: 4-Player Squad Roles -->
+        <div class="panel">
+          <div class="panel-title">1. Select Operator Squad Role</div>
+          <div class="selector-list" id="roleList"></div>
+        </div>
+
+        <!-- Column 2: 4 Vanguard Frames & Hardware -->
+        <div class="panel">
+          <div class="panel-title">2. Assign Vanguard Frame / Tactical Rig</div>
+          <div class="selector-list" id="mechList"></div>
+        </div>
+
+        <!-- Column 3: Live Telemetry & Cross-Role Combo Output -->
+        <div class="panel">
+          <div class="panel-title">3. Squad Synergy &amp; Combat Telemetry</div>
+          <div>
+            <div id="summaryTitle" style="font-family:var(--font-display); font-size:1.2rem; font-weight:800; text-transform:uppercase;"></div>
+            <div id="summarySub" class="mono" style="font-size:0.76rem; color:var(--telemetry-cyan-bright); margin-top:0.15rem;"></div>
+          </div>
+
+          <div class="stat-row">
+            <div class="stat-label mono"><span>BALLISTIC LETHALITY</span><span id="valLethal">88%</span></div>
+            <div class="stat-track"><div class="stat-bar" id="barLethal" style="width:88%"></div></div>
+          </div>
+          <div class="stat-row">
+            <div class="stat-label mono"><span>CHASSIS ARMOR &amp; FORTIFICATION</span><span id="valArmor">92%</span></div>
+            <div class="stat-track"><div class="stat-bar cyan" id="barArmor" style="width:92%"></div></div>
+          </div>
+          <div class="stat-row">
+            <div class="stat-label mono"><span>MOBILITY &amp; VERTICAL TRAVERSAL</span><span id="valMobil">64%</span></div>
+            <div class="stat-track"><div class="stat-bar" id="barMobil" style="width:64%"></div></div>
+          </div>
+          <div class="stat-row">
+            <div class="stat-label mono"><span>EW / OVERWATCH INTEL</span><span id="valIntel">85%</span></div>
+            <div class="stat-track"><div class="stat-bar cyan" id="barIntel" style="width:85%"></div></div>
+          </div>
+
+          <div class="synergy-box">
+            <div class="mono" style="font-size:0.72rem; color:var(--telemetry-cyan-bright); font-weight:700; margin-bottom:0.3rem;">
+              ACTIVE CROSS-ROLE COMBO SYNERGY
+            </div>
+            <div id="synergyText" style="color:var(--fg-titanium);"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. OFFICIAL ARTWORK & WIREFRAME GALLERY -->
+    <section id="visual-gallery">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">// STUDIO ART DIRECTION DELIVERABLES</div>
+          <h2 class="section-title">Official Key Art, Gameplay Concepts &amp; UI Blueprints</h2>
+        </div>
+        <div class="mono" style="font-size:0.76rem; color:var(--fg-slate);">CLICK ANY PLATE TO INSPECT FULL RESOLUTION</div>
+      </div>
+
+      <div class="art-grid">
+        <article class="art-card">
+          <img src="../assets/logo_emblem_keyart.png" alt="IRONBOUND: PROTOCOL ZERO Metallic Emblem &amp; Steam Key Art" onclick="openLightbox(this.src, this.alt)" />
+          <div class="art-caption">
+            <div>
+              <strong style="font-family:var(--font-display); text-transform:uppercase; letter-spacing:0.06em;">01. Official Metallic Emblem &amp; Steam Key Art</strong>
+              <div class="mono" style="font-size:0.74rem; color:var(--fg-slate);">assets/logo_emblem_keyart.png</div>
+            </div>
+            <span class="pill amber">16:9 Key Art</span>
+          </div>
+        </article>
+
+        <article class="art-card">
+          <img src="../assets/combat_gameplay_concept.png" alt="4-Player Tactical Squad &amp; VF-01 Bulwark Mech in Shattered Orbital Foundry" onclick="openLightbox(this.src, this.alt)" />
+          <div class="art-caption">
+            <div>
+              <strong style="font-family:var(--font-display); text-transform:uppercase; letter-spacing:0.06em;">02. Sector 01: Foundry Tartarus Squad + VF-01 Combat</strong>
+              <div class="mono" style="font-size:0.74rem; color:var(--fg-slate);">assets/combat_gameplay_concept.png</div>
+            </div>
+            <span class="pill cyan">Concept Plate</span>
+          </div>
+        </article>
+
+        <article class="art-card">
+          <img src="../assets/hud_loadout_mockup.png" alt="PC Tactical HUD &amp; Vanguard Frame Mech Hangar UI Mockup" onclick="openLightbox(this.src, this.alt)" />
+          <div class="art-caption">
+            <div>
+              <strong style="font-family:var(--font-display); text-transform:uppercase; letter-spacing:0.06em;">03. Mech Hangar Bay &amp; Squad Loadout UI Mockup</strong>
+              <div class="mono" style="font-size:0.74rem; color:var(--fg-slate);">assets/hud_loadout_mockup.png</div>
+            </div>
+            <span class="pill emerald">Hangar UX</span>
+          </div>
+        </article>
+
+        <article class="art-card">
+          <img src="../assets/tactical_hud_wireframe.svg" alt="Annotated 1920x1080 &amp; 1280x800 Steam Deck Tactical HUD Blueprint" onclick="openLightbox(this.src, this.alt)" />
+          <div class="art-caption">
+            <div>
+              <strong style="font-family:var(--font-display); text-transform:uppercase; letter-spacing:0.06em;">04. 1080p &amp; Steam Deck Safe-Zone HUD Architecture</strong>
+              <div class="mono" style="font-size:0.74rem; color:var(--fg-slate);">assets/tactical_hud_wireframe.svg</div>
+            </div>
+            <span class="pill amber">Vector SVG</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5. STEAM CAPSULE & ETHICAL EDITION PREVIEW -->
+    <section id="steam-capsule">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">// STEAM STOREFRONT CTR &amp; FAIR MONETIZATION ALIGNMENT</div>
+          <h2 class="section-title">Steam Capsule Preview &amp; Edition Matrix</h2>
+        </div>
+        <div class="mono" style="font-size:0.76rem; color:var(--extract-emerald);">STEAM DECK VERIFIED // NON-EXPIRING WARBONDS</div>
+      </div>
+
+      <div class="steam-grid">
+        <div style="display:flex; flex-direction:column; gap:1rem;">
+          <div class="mono" style="font-size:0.74rem; color:#8F98A0;">STEAM HEADER CAPSULE PREVIEW (460 × 215 PX)</div>
+          <div class="steam-capsule-header">
+            <img src="../assets/logo_emblem_keyart.png" alt="Steam Header Capsule Preview" />
+          </div>
+
+          <div class="mono" style="font-size:0.74rem; color:#8F98A0; margin-top:0.35rem;">STEAM SEARCH / SMALL CAPSULE PREVIEW (231 × 87 PX)</div>
+          <div class="steam-small-capsule">
+            <div class="brand-hex" style="flex-shrink:0;">0</div>
+            <div>
+              <div style="font-family:var(--font-display); font-weight:800; font-size:0.95rem; letter-spacing:0.08em; line-height:1.1;">IRONBOUND</div>
+              <div class="mono" style="font-size:0.65rem; color:var(--accent-amber); letter-spacing:0.12em;">PROTOCOL ZERO</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:1rem; justify-content:space-between;">
+          <table class="edition-table">
+            <thead>
+              <tr>
+                <th>Steam Offering</th>
+                <th>USD Price</th>
+                <th>Included Content (100% Non-P2W)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Standard Edition</strong></td>
+                <td class="mono" style="color:var(--accent-amber); font-weight:700;">$34.99</td>
+                <td>Full PvPvE Contested Sectors + Co-op Orbital Raids, all 4 Operator Roles, all 4 Vanguard Frames, Gemini Live A.E.G.I.S. Overwatch.</td>
+              </tr>
+              <tr>
+                <td><strong>Vanguard Commander Deluxe</strong></td>
+                <td class="mono" style="color:var(--telemetry-cyan-bright); font-weight:700;">$49.99</td>
+                <td>Base Game + Season 01 Non-Expiring Tactical Warbond, "Obsidian Bastion" VF-01 Bulwark Siege Mech Skin, Drop-Pod Trail &amp; Commander Banner.</td>
+              </tr>
+              <tr>
+                <td><strong>Tactical Warbonds</strong></td>
+                <td class="mono" style="color:var(--extract-emerald); font-weight:700;">$9.99</td>
+                <td>Permanent, non-expiring cosmetic &amp; thematic progression catalogs + earnable in-game Aegis Credits. Zero FOMO expiration.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="pill-row">
+            <span class="pill cyan">Extraction Shooter</span>
+            <span class="pill amber">Mechs</span>
+            <span class="pill">Tactical Co-op</span>
+            <span class="pill">PvPvE</span>
+            <span class="pill emerald">Voice Control AI</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Full-Resolution Lightbox -->
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <img id="lightboxImg" src="" alt="" />
+  </div>
+
+  <script>
+    // 1. Colorblind Accessibility Switcher
+    document.getElementById('cvdPicker').addEventListener('change', (e) => {
+      document.body.setAttribute('data-cvd', e.target.value);
+    });
+
+    // 2. Lightbox Inspector
+    function openLightbox(src, alt) {
+      const box = document.getElementById('lightbox');
+      const img = document.getElementById('lightboxImg');
+      img.src = src;
+      img.alt = alt;
+      box.classList.add('open');
+    }
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.remove('open');
+    }
+
+    // 3. Interactive Combat HUD State Simulation
+    let mag = 24;
+    let maxMag = 30;
+    let heat = 24;
+    let hp = 100;
+    let mechActive = false;
+    let suppressed = false;
+    let deckMode = false;
+    let phaseIdx = 1;
+    let aegisIdx = 0;
+
+    const phases = [
+      { label: 'PHASE 1 // RECON & INSERTION', timer: '14:20' },
+      { label: 'PHASE 2 // MECH ESCALATION', timer: '06:42' },
+      { label: 'PHASE 3 // PROTOCOL ZERO COLLAPSE', timer: '01:55' }
+    ];
+
+    const aegisCalls = [
+      {
+        quote: '"Hostile Bulwark 82m East—rear cryo-vent exposed. Target painted."',
+        tool: '[PTT: V] mode:"immediate" // scan_sector_threats()',
+        pingTitle: 'VF-01 BULWARK [HOSTILE]',
+        pingSub: '82m // REAR VENT 34%'
+      },
+      {
+        quote: '"Precision orbital rail-strike locked on Foundry Bridge. Clear blast radius."',
+        tool: '[DUPLEX] gemini-live-duplex-1 // request_orbital_strike(sector:"E4")',
+        pingTitle: 'ORBITAL STRIKE INBOUND',
+        pingSub: 'T-MINUS 2.4s // DANGER CLOSE'
+      },
+      {
+        quote: '"Extraction Beacon Bravo clear of EW jamming. Drop-ship window open."',
+        tool: '[PTT: V] mode:"immediate" // reroute_squad_telemetry()',
+        pingTitle: 'EXTRACT BEACON BRAVO',
+        pingSub: '184m // CORRIDOR CLEAR'
+      }
+    ];
+
+    function renderHudAmmoAndHeat() {
+      document.getElementById('ammoMag').textContent = String(mag).padStart(2, '0');
+      const weaponLabel = mechActive ? '35mm TWIN AUTOCANNON' : 'MK-IV VANGUARD RIFLE';
+      document.getElementById('weaponName').textContent = weaponLabel;
+      document.getElementById('heatReadout').textContent = `HEAT: ${heat}% // ${mechActive ? 'DEPLETED URANIUM' : '7.62mm AP'}`;
+      document.getElementById('heatReadout').style.color = heat >= 75 ? 'var(--threat-crimson)' : 'var(--telemetry-cyan-bright)';
+      const heatArc = document.getElementById('heatArc');
+      heatArc.setAttribute('stroke', heat >= 75 ? 'var(--threat-crimson)' : 'var(--accent-amber)');
+      const topY = Math.max(20, 110 - Math.round((heat / 100) * 90));
+      heatArc.setAttribute('d', `M 168 ${topY} A 56 56 0 0 1 168 110`);
+    }
+
+    document.getElementById('btnFire').addEventListener('click', () => {
+      mag = Math.max(0, mag - (mechActive ? 6 : 3));
+      heat = Math.min(100, heat + 18);
+      renderHudAmmoAndHeat();
+    });
+
+    document.getElementById('btnReload').addEventListener('click', () => {
+      mag = mechActive ? 120 : 30;
+      heat = Math.max(12, heat - 45);
+      renderHudAmmoAndHeat();
+    });
+
+    document.getElementById('btnAegis').addEventListener('click', () => {
+      aegisIdx = (aegisIdx + 1) % aegisCalls.length;
+      const item = aegisCalls[aegisIdx];
+      const card = document.getElementById('hudAegisCard');
+      card.classList.remove('speaking');
+      void card.offsetWidth;
+      card.classList.add('speaking');
+      document.getElementById('aegisTranscript').textContent = item.quote;
+      document.getElementById('aegisToolCall').textContent = item.tool;
+      document.getElementById('pingTitle').textContent = item.pingTitle;
+      document.getElementById('pingSub').textContent = item.pingSub;
+    });
+
+    document.getElementById('btnSuppress').addEventListener('click', (e) => {
+      suppressed = !suppressed;
+      document.getElementById('hudViewport').classList.toggle('suppressed', suppressed);
+      e.currentTarget.classList.toggle('active-toggle', suppressed);
+      hp = suppressed ? 68 : 100;
+      document.getElementById('hudHpNum').textContent = `${hp} HP`;
+      document.getElementById('hpFill').style.width = `${hp}%`;
+      document.getElementById('ewStatus').textContent = suppressed ? 'EW JAMMING: 64% [ALERT]' : 'EW JAMMING: 12%';
+    });
+
+    document.getElementById('btnMech').addEventListener('click', (e) => {
+      mechActive = !mechActive;
+      document.getElementById('hudViewport').classList.toggle('mech-mode', mechActive);
+      e.currentTarget.classList.toggle('active-toggle', mechActive);
+      document.getElementById('hudOperatorTitle').textContent = mechActive
+        ? '[VF-01] BULWARK SIEGE COCKPIT'
+        : '[A1] OVERWATCH COMMANDER';
+      document.getElementById('mechBanner').textContent = mechActive
+        ? '⬡ VF-01 ACTIVE // [F] VENT CRYO-CORE   [HOLD X] EJECT'
+        : '⬡ VF-01 BULWARK READY [KEY: X] // CORE 100%';
+      mag = mechActive ? 120 : 24;
+      heat = mechActive ? 42 : 24;
+      renderHudAmmoAndHeat();
+    });
+
+    document.getElementById('btnPhase').addEventListener('click', () => {
+      phaseIdx = (phaseIdx + 1) % phases.length;
+      document.getElementById('hudPhaseLabel').textContent = phases[phaseIdx].label;
+      document.getElementById('hudTimer').textContent = phases[phaseIdx].timer;
+    });
+
+    document.getElementById('btnDeck').addEventListener('click', (e) => {
+      deckMode = !deckMode;
+      document.getElementById('hudViewport').classList.toggle('steam-deck', deckMode);
+      e.currentTarget.classList.toggle('active-toggle', deckMode);
+      document.getElementById('viewportSpecLabel').textContent = deckMode
+        ? 'ACTIVE SPEC: STEAM DECK 1280×800 (16:10) // 14px TEXT FLOOR // UI < 0.55ms'
+        : 'ACTIVE SPEC: DESKTOP 1920×1080 (16:9) // UI BUDGET < 0.25ms';
+    });
+
+    // 4. Squad Role & Vanguard Frame Configurator Data
+    const roles = [
+      {
+        id: 'breacher',
+        name: 'Breacher / Assault',
+        tag: 'FRONT-LINE ANCHOR',
+        desc: 'Directional hard-light kinetic shield, EMP breaching charges, CQB shotgun/rifle mastery.',
+        stats: [86, 94, 62, 54],
+        combo: 'EMP Breach Charge stuns hostile Vanguard Frame servos for 3.2s, opening an instant Overwatch Orbital Strike or Engineer Rail-Mortar slam.'
+      },
+      {
+        id: 'engineer',
+        name: 'Tactical Engineer / Rig Tech',
+        tag: 'MECH & FORTIFICATION',
+        desc: 'Autonomous repair drones, deployable smart-turrets, +35% Vanguard Frame cryo-vent cooling efficiency.',
+        stats: [78, 92, 58, 76],
+        combo: 'Tethers directly to friendly VF-01 Bulwark chassis to hot-swap ablative armor plates and lock indirect rail-mortars onto Recon laser-painted targets.'
+      },
+      {
+        id: 'recon',
+        name: 'Recon / Cyber-EW Specialist',
+        tag: 'TELEMETRY & SPOOFING',
+        desc: 'Micro-recon drone telemetry, hostile radar spoofing, orbital map infrastructure hacking.',
+        stats: [82, 56, 92, 96],
+        combo: 'Laser-paints weak points through foundry smoke for +25% squad weak-spot precision and injects false drop-pod signatures onto rival squad radars.'
+      },
+      {
+        id: 'overwatch',
+        name: 'Overwatch Commander',
+        tag: 'ORBITAL & GEMINI LIVE AI',
+        desc: 'Precision orbital call-ins, squad tactical buffs, full-duplex Gemini Live A.E.G.I.S. AI comms uplink.',
+        stats: [84, 72, 68, 98],
+        combo: 'Voice-commands A.E.G.I.S. ("scan_sector_threats" / "request_orbital_strike") hands-free while coordinating 4-player crossfire.'
+      }
+    ];
+
+    const mechs = [
+      {
+        id: 'bulwark',
+        name: 'VF-01 "Bulwark" Heavy Siege Mech',
+        tag: 'HEAVY CHASSIS',
+        desc: '5.4m armored juggernaut with twin 35mm rotary autocannons, directional siege barrier & co-op dorsal turret seat.',
+        bonus: [12, 16, -10, 0]
+      },
+      {
+        id: 'strider',
+        name: 'VF-04 "Strider" Recon Walker',
+        tag: 'AGILE WALKER',
+        desc: 'Digitigrade high-mobility walker armed with a long-range hyper-velocity dorsal railgun and jump-jets.',
+        bonus: [10, -8, 22, 10]
+      },
+      {
+        id: 'anvil',
+        name: 'MCV-9 "Anvil" Squad Command APC',
+        tag: '4-CREW MOBILE HQ',
+        desc: 'Armored 4-seat squad transport featuring mobile respawn beacon, Trophy APS dome, and Zero-Core vault lockbox.',
+        bonus: [-4, 18, 12, 12]
+      },
+      {
+        id: 'goliath',
+        name: 'Goliath Breaching Crawler Swarm',
+        tag: 'AUTONOMOUS RIG',
+        desc: 'Remote-slaved armored demolition crawlers & drone escort swarm built to crack fortified extraction bunkers.',
+        bonus: [14, 4, 8, 14]
+      }
+    ];
+
+    let selectedRole = roles[3];
+    let selectedMech = mechs[0];
+
+    function renderConfigurator() {
+      const roleEl = document.getElementById('roleList');
+      roleEl.innerHTML = '';
+      roles.forEach((r) => {
+        const btn = document.createElement('button');
+        btn.className = 'select-card' + (r.id === selectedRole.id ? ' selected' : '');
+        btn.innerHTML = `
+          <div class="select-card-name">
+            <span>${r.name}</span>
+            <span class="mono" style="font-size:0.68rem; color:var(--accent-amber);">${r.tag}</span>
+          </div>
+          <div class="select-card-sub">${r.desc}</div>
+        `;
+        btn.onclick = () => { selectedRole = r; renderConfigurator(); };
+        roleEl.appendChild(btn);
+      });
+
+      const mechEl = document.getElementById('mechList');
+      mechEl.innerHTML = '';
+      mechs.forEach((m) => {
+        const btn = document.createElement('button');
+        btn.className = 'select-card' + (m.id === selectedMech.id ? ' selected-cyan' : '');
+        btn.innerHTML = `
+          <div class="select-card-name">
+            <span>${m.name}</span>
+            <span class="mono" style="font-size:0.68rem; color:var(--telemetry-cyan-bright);">${m.tag}</span>
+          </div>
+          <div class="select-card-sub">${m.desc}</div>
+        `;
+        btn.onclick = () => { selectedMech = m; renderConfigurator(); };
+        mechEl.appendChild(btn);
+      });
+
+      document.getElementById('summaryTitle').textContent = `${selectedRole.name} + ${selectedMech.name.split(' ')[0]}`;
+      document.getElementById('summarySub').textContent = `DEPLOYMENT PAIRING // ${selectedRole.tag} × ${selectedMech.tag}`;
+
+      const clamp = (v) => Math.max(25, Math.min(99, v));
+      const [s0, s1, s2, s3] = selectedRole.stats.map((v, i) => clamp(v + selectedMech.bonus[i]));
+
+      document.getElementById('valLethal').textContent = `${s0}%`;
+      document.getElementById('barLethal').style.width = `${s0}%`;
+      document.getElementById('valArmor').textContent = `${s1}%`;
+      document.getElementById('barArmor').style.width = `${s1}%`;
+      document.getElementById('valMobil').textContent = `${s2}%`;
+      document.getElementById('barMobil').style.width = `${s2}%`;
+      document.getElementById('valIntel').textContent = `${s3}%`;
+      document.getElementById('barIntel').style.width = `${s3}%`;
+
+      document.getElementById('synergyText').textContent = selectedRole.combo;
+    }
+
+    renderConfigurator();
+  </script>
+</body>
+</html>

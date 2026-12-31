@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IRONBOUND: PROTOCOL ZERO — Playable Tactical Client</title>
+  <link rel="stylesheet" href="./css/game.css" />
+</head>
+<body data-cvd="default" data-aspect="desktop">
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 1: AEGIS CARRIER COMMAND HANGAR (META-HUB)                     -->
+  <!-- ===================================================================== -->
+  <div id="hangarScreen" class="screen active">
+    <header class="hangar-topbar">
+      <div class="brand-cluster">
+        <img src="../assets/ironbound_logo.svg" alt="IRONBOUND: PROTOCOL ZERO" class="hangar-logo" />
+      </div>
+
+      <div class="profile-cluster mono">
+        <div class="operator-badge">
+          <span class="op-rank-pill" id="uiOpRank">RANK 01</span>
+          <div>
+            <div class="op-callsign" id="uiOpName">VANGUARD-01</div>
+            <div class="op-sr" id="uiRankTier">IRON INITIATE // 1,000 SR</div>
+          </div>
+        </div>
+        <div class="xp-bar-wrap" title="Operator Mastery Rank Progress">
+          <div class="xp-bar-fill" id="uiXpBar" style="width: 15%"></div>
+        </div>
+      </div>
+
+      <div class="currency-cluster mono">
+        <div class="curr-item" title="Salvage Scrap (Earned in combat, crafts Hangar &amp; Attachments)">
+          <span class="curr-label">SALVAGE (SS)</span>
+          <span class="curr-val" id="uiCurrSS">0</span>
+        </div>
+        <div class="curr-item amber" title="Zero-Point Cores (Extracted from &lt;2.6m Infantry Vaults, strictly non-purchasable)">
+          <span class="curr-label">ZERO-CORES (ZPC)</span>
+          <span class="curr-val" id="uiCurrZPC">0</span>
+        </div>
+        <div class="curr-item cyan" title="Aegis Credits (Cosmetic &amp; Warbond currency; up to 350 AC/wk earnable in Encrypted Bunkers)">
+          <span class="curr-label">AEGIS CR (AC)</span>
+          <span class="curr-val" id="uiCurrAC">0</span>
+        </div>
+        <div class="curr-item emerald" title="War Medals (Earned per match to claim Non-Expiring Warbond nodes)">
+          <span class="curr-label">WAR MEDALS</span>
+          <span class="curr-val" id="uiCurrWM">0</span>
+        </div>
+      </div>
+
+      <div class="utility-cluster mono">
+        <div class="net-pills">
+          <span class="status-pill" id="uiServerStatus">SERVER: PROBING...</span>
+          <span class="status-pill cyan" id="uiAegisStatus">A.E.G.I.S.: READY</span>
+        </div>
+        <div class="pref-controls">
+          <button id="btnAspectToggle" class="util-btn" title="Switch Desktop 16:9 vs Steam Deck 1280x800 (16:10)">16:9 PC</button>
+          <select id="selCvdMode" class="util-select" aria-label="Colorblind Accessibility Mode">
+            <option value="default">CVD: Default</option>
+            <option value="deuteranopia">Deuteranopia</option>
+            <option value="protanopia">Protanopia</option>
+            <option value="tritanopia">Tritanopia</option>
+          </select>
+          <button id="btnAudioMute" class="util-btn" title="Toggle WebAudio Procedural Synthesizer">SFX: ON</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Hangar Primary Navigation Tabs -->
+    <nav class="hangar-tabs mono" role="tablist">
+      <button class="tab-btn active" data-tab="deploy">01 // DEPLOY &amp; SECTORS</button>
+      <button class="tab-btn" data-tab="loadout">02 // SQUAD &amp; WEAPON BENCH</button>
+      <button class="tab-btn" data-tab="mechbay">03 // VANGUARD MECH BAY</button>
+      <button class="tab-btn" data-tab="warbonds">04 // WARBONDS &amp; QUARTERMASTER</button>
+      <button class="tab-btn" data-tab="warmap">05 // MERIDIAN WAR MAP &amp; CAREER</button>
+    </nav>
+
+    <main class="hangar-body">
+      <!-- TAB 1: DEPLOY / SECTOR SELECT -->
+      <section id="tab-deploy" class="tab-pane active">
+        <div class="deploy-layout">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>SELECT ORBITAL DROP SECTOR / RAID</h2>
+              <span class="mono muted">4V4V4VE CONTESTED SECTORS + 3-ENCOUNTER ENDGAME RAID</span>
+            </div>
+            <div id="stageCardsGrid" class="stage-grid"></div>
+          </div>
+
+          <div class="panel deploy-sidebar">
+            <div class="panel-header">
+              <h2>MISSION BRIEFING &amp; LAUNCH</h2>
+              <span class="mono amber-text" id="briefModeBadge">PVPVE EXTRACTION</span>
+            </div>
+
+            <div class="brief-box">
+              <h3 id="briefStageTitle">SECTOR 01: FOUNDRY TARTARUS</h3>
+              <p id="briefStageSub" class="muted">Shattered heavy orbital smelter above Meridian Ring.</p>
+              <div class="brief-kv mono">
+                <div><span>ENVIRONMENTAL HAZARD:</span> <strong id="briefHazards">Molten Slag Valves</strong></div>
+                <div><span>SECTOR BOSS THREAT:</span> <strong id="briefBoss" class="crimson-text">Hephaestus-09 Furnace Titan</strong></div>
+                <div><span>VAULT CLEARANCE RULE:</span> <strong class="cyan-text">&lt; 2.6m Infantry-Only ZPC Vaults</strong></div>
+                <div><span>BLACKBOX INSURANCE:</span> <strong class="emerald-text">35% Salvage Retained on Wipe</strong></div>
+              </div>
+            </div>
+
+            <div class="brief-loadout-summary mono">
+              <div class="summary-row"><span>ACTIVE OPERATOR ROLE:</span> <strong id="deployRoleLabel">COMMANDER</strong></div>
+              <div class="summary-row"><span>PRIMARY WEAPON:</span> <strong id="deployWeaponLabel">MK-IV ASSAULT RIFLE</strong></div>
+              <div class="summary-row"><span>VANGUARD FRAME CALL-IN:</span> <strong id="deployFrameLabel" class="amber-text">VF-01 BULWARK</strong></div>
+              <div class="summary-row"><span>AI SQUADMATES:</span> <strong id="deploySquadList" class="cyan-text">BREACHER, ENGINEER, RECON</strong></div>
+            </div>
+
+            <div class="deploy-options mono">
+              <label class="field-label">
+                MATCH PACE CLOCK
+                <select id="selPaceMode" class="util-select full">
+                  <option value="TACTICAL_FAST">6-Min Tactical Fast (Instant Action)</option>
+                  <option value="SIMULATION_26M">26-Min Authentic GDD Simulation</option>
+                </select>
+              </label>
+              <label class="field-label">
+                CO-OP / MULTIPLAYER ROOM CHANNEL
+                <input id="inpRoomId" type="text" class="util-input" value="MERIDIAN-ALPHA" maxlength="24" />
+              </label>
+            </div>
+
+            <button id="btnLaunchDrop" class="cta-launch">
+              INITIATE ORBITAL DROP &gt;&gt;
+            </button>
+
+            <div class="controls-quickref mono">
+              <strong>CONTROLS:</strong> [WASD] Move · [SHIFT] Sprint · [LMB] Fire (0–25m Hitscan / &gt;25m Ballistic) · [R] Reload / 90–99% Active Coolant Purge · [Q/E/F] Role Abilities · [V] Call/Embark Mech · [E/SPACE] Interact Vaults &amp; Relays · [1–4] Squad Orders · [TAB] Overwatch Wheel · [T] A.E.G.I.S. Voice
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SQUAD ROLES & ZERO-SUM WEAPON BENCH -->
+      <section id="tab-loadout" class="tab-pane">
+        <div class="three-col-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>1. SQUAD OPERATOR ROLE</h2>
+              <span class="mono muted">3 AI ALLIES FILL REMAINING ROLES</span>
+            </div>
+            <div id="roleSelectContainer" class="stack-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>2. ARMORY &amp; HYBRID BALLISTICS</h2>
+              <span class="mono cyan-text">ZERO RANDOM ADS BLOOM</span>
+            </div>
+            <div id="weaponSelectContainer" class="stack-list compact"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>3. ZERO-SUM ATTACHMENT BENCH</h2>
+              <span class="mono emerald-text">0% P2W // PURE SIDEGRADES</span>
+            </div>
+            <div id="weaponStatsReadout" class="stats-bars mono"></div>
+            <div id="attachmentSlotsContainer" class="stack-list compact"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: VANGUARD FRAME MECH HANGAR BAY -->
+      <section id="tab-mechbay" class="tab-pane">
+        <div class="three-col-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>VANGUARD FRAMES &amp; RIGS</h2>
+              <span class="mono amber-text">EARNED IN-MATCH VIA T-WATTS</span>
+            </div>
+            <div id="frameSelectContainer" class="stack-list"></div>
+          </div>
+
+          <div class="panel mech-preview-panel">
+            <div class="panel-header">
+              <h2 id="mechPreviewTitle">VF-01 "BULWARK" HEAVY SIEGE MECH</h2>
+              <span class="mono cyan-text" id="mechPatinaBadge">BATTLE-SCAR PATINA: MK-0</span>
+            </div>
+            <canvas id="hangarPreviewCanvas" width="460" height="320" class="hangar-canvas"></canvas>
+            <div id="mechSpecsBox" class="brief-kv mono"></div>
+            <div class="skin-picker mono">
+              <span>CHASSIS COATING:</span>
+              <div id="frameSkinContainer" class="pill-strip"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>HANGAR MODULE ENGINEERING</h2>
+              <span class="mono muted">CRAFTED EXCLUSIVELY WITH SS &amp; ZPC</span>
+            </div>
+            <div id="hangarModulesContainer" class="stack-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: NON-EXPIRING WARBONDS & QUARTERMASTER -->
+      <section id="tab-warbonds" class="tab-pane">
+        <div class="two-col-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>NON-EXPIRING TACTICAL WARBONDS</h2>
+              <span class="status-pill emerald mono" id="p2wAuditBadge">ZERO-P2W AUDIT: VERIFIED</span>
+            </div>
+            <div id="warbondTabsStrip" class="pill-strip mono"></div>
+            <div id="warbondDetailBox" class="warbond-detail"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>QUARTERMASTER COSMETIC EXCHANGE</h2>
+              <span class="mono cyan-text">DIRECT PURCHASE // ZERO LOOT BOXES</span>
+            </div>
+            <div class="bunker-cap-banner mono">
+              <span>WEEKLY ENCRYPTED BUNKER EARNABLE AC:</span>
+              <strong id="uiWeeklyAcCap">0 / 350 AC</strong>
+              <button id="btnSandboxTopUp" class="util-btn amber" title="Sandbox testing helper for $9.99 = 1,000 AC pack">+1,000 AC ($9.99 SANDBOX PREVIEW)</button>
+            </div>
+            <div id="quartermasterContainer" class="stack-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: MERIDIAN ORBITAL RING WAR MAP & CAREER -->
+      <section id="tab-warmap" class="tab-pane">
+        <div class="two-col-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>18-SECTOR MERIDIAN ORBITAL RING WAR MAP</h2>
+              <span class="mono amber-text" id="regimentContribLabel">REGIMENT CONTRIBUTION: 0 PTS</span>
+            </div>
+            <canvas id="warMapCanvas" width="580" height="360" class="hangar-canvas"></canvas>
+            <p class="muted" style="font-size:0.84rem;">
+              Every extracted Zero-Point Core and cleared Raid contributes liberate progress across the 18 shattered industrial sectors of the Meridian Orbital Ring.
+            </p>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>PROTOCOL TRIALS CAREER &amp; MATCH LEDGER</h2>
+              <span class="mono cyan-text" id="careerSummaryBadge">0 DEPLOYMENTS</span>
+            </div>
+            <div id="roleMasteryGrid" class="role-mastery-grid mono"></div>
+            <h3 class="subhead mono">RECENT ORBITAL DEPLOYMENTS</h3>
+            <div id="matchHistoryContainer" class="stack-list compact mono"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 2: LIVE 60 FPS TACTICAL COMBAT VIEWPORT & DIEGETIC HUD         -->
+  <!-- ===================================================================== -->
+  <div id="combatScreen" class="screen">
+    <div id="combatViewportFrame" class="combat-viewport-frame">
+      <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+      <!-- ZONE 1: TOP CENTER — AZIMUTH COMPASS & 3-PHASE MATCH BAR -->
+      <div class="hud-top-center mono">
+        <div class="hud-compass-ticks" id="hudCompassStrip">
+          <span>NW 315</span><span>N 000</span><span class="amber-text">NE 045 [VAULT]</span><span>E 090</span><span>SE 135</span>
+        </div>
+        <div class="hud-phase-bar">
+          <span id="hudPhaseName" class="cyan-text">PHASE 1 // RECON &amp; INSERTION</span>
+          <span id="hudPhaseClock" class="phase-clock-pill">02:00</span>
+          <span id="hudThreatCounter" class="crimson-text">HOSTILES: 0</span>
+        </div>
+        <div id="hudExtractionBanner" class="hud-extract-progress hidden">
+          <span>DROPSHIP EXTRACTION HOLD:</span>
+          <div class="extract-track"><div id="hudExtractFill" class="extract-fill"></div></div>
+          <strong id="hudExtractTime">0.0s</strong>
+        </div>
+        <div id="hudBossBar" class="hud-boss-bar hidden">
+          <div class="boss-title-row">
+            <strong id="hudBossName">ARCHON-ZERO</strong>
+            <span id="hudBossHpText">100%</span>
+          </div>
+          <div class="boss-hp-track"><div id="hudBossHpFill" class="boss-hp-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- ZONE 2: TOP LEFT — GEMINI LIVE "A.E.G.I.S." TACTICAL OVERWATCH -->
+      <div class="hud-top-left" id="hudAegisPanel">
+        <div class="aegis-head mono">
+          <span class="cyan-text"><strong>A.E.G.I.S.</strong> // GEMINI LIVE OVERWATCH</span>
+          <span id="hudAegisMode" class="aegis-dot-badge">LIVE READY</span>
+        </div>
+        <div id="hudAegisCaptions" class="aegis-captions mono">
+          <div class="cap-row">[A.E.G.I.S.]: Orbital telemetry linked. Press [T] or click a command below.</div>
+        </div>
+        <form id="aegisCommandForm" class="aegis-input-row mono" autocomplete="off">
+          <button type="button" id="btnVoicePtt" class="hud-mini-btn cyan" title="Push-to-Talk [T]">[T] MIC</button>
+          <input id="inpAegisText" type="text" placeholder="Voice/Text: 'orbital strike', 'scan threats', 'deploy mech'..." />
+          <button type="submit" class="hud-mini-btn amber">SEND</button>
+        </form>
+        <div class="aegis-quick-chips mono">
+          <button type="button" class="chip-btn" data-cmd="Scan sector threats">SCAN</button>
+          <button type="button" class="chip-btn" data-cmd="Request orbital strike on target">STRIKE</button>
+          <button type="button" class="chip-btn" data-cmd="Deploy Vanguard mech frame">MECH DROP</button>
+          <button type="button" class="chip-btn" data-cmd="Reroute squad shields">SHIELDS</button>
+        </div>
+      </div>
+
+      <!-- ZONE 3: TOP RIGHT — MINIMAP & ACTIVE OBJECTIVES / LOOT BAG -->
+      <div class="hud-top-right mono">
+        <div class="minimap-row">
+          <canvas id="minimapCanvas" width="148" height="148" class="minimap-canvas"></canvas>
+          <div class="objective-col">
+            <div class="obj-stage-title" id="hudStageLabel">FOUNDRY TARTARUS</div>
+            <div id="hudObjectivesList" class="obj-list"></div>
+            <div class="loot-bag">
+              <span class="amber-text">ZPC: <strong id="hudLootZpc">0</strong></span>
+              <span>SS: <strong id="hudLootScrap">0</strong></span>
+              <span class="cyan-text">AC: <strong id="hudLootAc">0</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CENTER CONTEXTUAL PROMPTS (COOLANT PURGE / INTERACT / COMBO FEED) -->
+      <div id="hudCenterPrompts" class="hud-center-prompts mono">
+        <div id="hudPurgePrompt" class="purge-alert hidden">[R] ACTIVE COOLANT PURGE (90–99% WINDOW!)</div>
+        <div id="hudInteractPrompt" class="interact-prompt hidden">[F / SPACE] BREACH ZPC VAULT</div>
+        <div id="hudComboToast" class="combo-toast hidden">COMBO: PAINTED SKY (+65% CRIT!)</div>
+      </div>
+
+      <!-- ZONE 5: BOTTOM LEFT — 4-PLAYER SQUAD ORDERS & OPERATOR VITALS -->
+      <div class="hud-bottom-left mono">
+        <div class="squad-orders-bar">
+          <button type="button" class="order-btn active" data-order="FOLLOW">[1] FOLLOW</button>
+          <button type="button" class="order-btn" data-order="HOLD">[2] HOLD</button>
+          <button type="button" class="order-btn" data-order="ASSAULT">[3] ASSAULT</button>
+          <button type="button" class="order-btn" data-order="FOCUS_TARGET">[4] FOCUS</button>
+        </div>
+        <div id="hudAlliesStack" class="allies-stack"></div>
+
+        <div class="vitals-plate" id="hudPlayerPlate">
+          <div class="vitals-top">
+            <strong id="hudRoleTitle">[A1] COMMANDER</strong>
+            <span id="hudHpReadout">100 / 100 HP</span>
+          </div>
+          <div class="armor-bar-row">
+            <span class="cyan-text" id="hudArmorLabel">ARMOR TIER 2</span>
+            <div class="mini-track"><div id="hudArmorFill" class="mini-fill cyan" style="width:100%"></div></div>
+          </div>
+          <div class="hp-main-track"><div id="hudHpFill" class="hp-main-fill" style="width:100%"></div></div>
+          <div class="rig-bars-row">
+            <div class="sub-gauge">
+              <span>HEAT <strong id="hudHeatPct">0%</strong></span>
+              <div class="mini-track"><div id="hudHeatFill" class="mini-fill amber" style="width:0%"></div></div>
+            </div>
+            <div class="sub-gauge">
+              <span>STAMINA</span>
+              <div class="mini-track"><div id="hudStaminaFill" class="mini-fill titanium" style="width:100%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ZONE 6: BOTTOM RIGHT — WEAPONRY, ABILITIES & T-WATT MECH CALL-IN -->
+      <div class="hud-bottom-right mono">
+        <button type="button" id="hudMechBanner" class="mech-callin-banner">
+          ⬡ T-WATTS: <span id="hudTWattsVal">0 / 600</span> // [V] DEPLOY VF-01 BULWARK
+        </button>
+
+        <div class="weapon-abilities-plate">
+          <div class="ability-slots">
+            <button type="button" class="abil-box" id="btnAbilQ" title="Primary Tactical Gadget [Q]">
+              <span class="abil-key">[Q]</span>
+              <span class="abil-name" id="hudAbilQName">GADGET</span>
+              <span class="abil-cd" id="hudAbilQCd">RDY</span>
+            </button>
+            <button type="button" class="abil-box" id="btnAbilE" title="Secondary Tactical Ability [E]">
+              <span class="abil-key">[E]</span>
+              <span class="abil-name" id="hudAbilEName">SUPPORT</span>
+              <span class="abil-cd" id="hudAbilECd">RDY</span>
+            </button>
+            <button type="button" class="abil-box ult" id="btnAbilUlt" title="Signature Ultimate [X / F]">
+              <span class="abil-key">[X]</span>
+              <span class="abil-name" id="hudAbilUltName">ULTIMATE</span>
+              <span class="abil-cd" id="hudAbilUltCd">RDY</span>
+            </button>
+          </div>
+
+          <div class="ballistics-box">
+            <div class="wpn-title" id="hudWeaponName">MK-IV VANGUARD</div>
+            <div class="wpn-ap cyan-text" id="hudWeaponAp">AP2 // HYBRID 25m</div>
+            <div class="ammo-readout">
+              <span id="hudAmmoMag" class="ammo-mag">30</span>
+              <span id="hudAmmoStatus" class="ammo-sub">/ INF</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-micro-actions">
+          <button type="button" id="btnOpenWheel" class="hud-mini-btn">[TAB] OVERWATCH WHEEL</button>
+          <button type="button" id="btnPauseMatch" class="hud-mini-btn">[ESC] PAUSE / EXTRACT MENU</button>
+        </div>
+      </div>
+
+      <!-- [TAB] 0.18s OVERWATCH STRATAGEM RADIAL WHEEL -->
+      <div id="stratagemWheel" class="radial-overlay hidden">
+        <div class="radial-wheel mono">
+          <div class="radial-center">A.E.G.I.S.<br/>STRATAGEMS</div>
+          <button type="button" class="radial-slice north" data-strat="ORBITAL_STRIKE">▲ ORBITAL RAIL STRIKE</button>
+          <button type="button" class="radial-slice east" data-strat="SCAN_THREATS">▶ LIDAR THREAT SCAN (+PAINT)</button>
+          <button type="button" class="radial-slice south" data-strat="DEPLOY_MECH">▼ DEPLOY VANGUARD FRAME</button>
+          <button type="button" class="radial-slice west" data-strat="REROUTE_SHIELDS">◀ SQUAD SHIELD OVERCHARGE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: PAUSE & TACTICAL FIELD MANUAL                                -->
+  <!-- ===================================================================== -->
+  <div id="pauseModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="panel-header">
+        <h2>TACTICAL LINK PAUSED</h2>
+        <span class="mono amber-text">IRONBOUND: PROTOCOL ZERO</span>
+      </div>
+      <div class="brief-kv mono" style="margin: 1rem 0;">
+        <div><span>MOVEMENT &amp; SPRINT:</span> <strong>[W A S D] + [LEFT SHIFT]</strong></div>
+        <div><span>AIM &amp; HYBRID FIRE:</span> <strong>MOUSE + [LEFT CLICK] (0–25m Hitscan / &gt;25m Projectile)</strong></div>
+        <div><span>RELOAD / COOLANT PURGE:</span> <strong>[R] (Press at 90–99% Heat for Instant Vent + Buff!)</strong></div>
+        <div><span>ROLE ABILITIES:</span> <strong>[Q] Gadget · [E] Support · [X] Ultimate</strong></div>
+        <div><span>INTERACT / BREACH:</span> <strong>[F] or [SPACE] near ZPC Vaults, Bunkers &amp; T-Watt Relays</strong></div>
+        <div><span>VANGUARD MECH CALL / EMBARK:</span> <strong>[V] Deploy Frame or Enter/Exit Cockpit</strong></div>
+        <div><span>SQUAD AI DIRECTIVES:</span> <strong>[1] Follow · [2] Hold · [3] Assault · [4] Focus Target</strong></div>
+        <div><span>A.E.G.I.S. VOICE &amp; WHEEL:</span> <strong>[T] Push-to-Talk Mic · [TAB] Stratagem Radial Wheel</strong></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btnResumeMatch" class="cta-launch small">RESUME COMBAT</button>
+        <button type="button" id="btnAbortToHangar" class="util-btn danger">EMERGENCY ABORT (35% BLACKBOX INSURANCE)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: POST-MATCH EXTRACTION / BLACKBOX INSURANCE DEBRIEF           -->
+  <!-- ===================================================================== -->
+  <div id="debriefModal" class="modal-backdrop hidden">
+    <div class="modal-card wide">
+      <div class="panel-header">
+        <h2 id="debriefOutcomeTitle">EXTRACTION SUCCESSFUL</h2>
+        <span class="mono amber-text" id="debriefStageName">SECTOR 01: FOUNDRY TARTARUS</span>
+      </div>
+      <p id="debriefSubtitle" class="muted" style="margin-bottom: 1rem;"></p>
+
+      <div id="debriefLedgerGrid" class="debrief-grid mono"></div>
+
+      <div class="modal-actions">
+        <button type="button" id="btnDebriefReturn" class="cta-launch small">RETURN TO COMMAND HANGAR</button>
+        <button type="button" id="btnDebriefRedeploy" class="util-btn cyan">REDEPLOY SECTOR IMMEDIATELY</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

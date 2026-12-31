@@ -1,0 +1,29 @@
+{
+  "name": "ironbound-protocol-zero",
+  "version": "1.0.0",
+  "description": "IRONBOUND: PROTOCOL ZERO — Playable PC/Steam Squad-Based Tactical Mechanized Extraction & Territory Warfare Game with 60Hz Multiplayer Server, Gemini Live v1beta A.E.G.I.S. Tactical Overwatch & Steamworks SDK v1.61 Layer.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "test": "node tests/verify_full_game.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.11.0"
+  },
+  "keywords": [
+    "ironbound-protocol-zero",
+    "tactical-extraction",
+    "vanguard-frames",
+    "gemini-live-1",
+    "gemini-live-duplex-1",
+    "steamworks",
+    "steam-deck",
+    "multiplayer"
+  ],
+  "author": "Ironbound Studio",
+  "license": "UNLICENSED"
+}

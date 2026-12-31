@@ -1,0 +1,33 @@
+{
+  "name": "@ironbound/tactical-voice-ai",
+  "version": "1.0.0",
+  "description": "IRONBOUND: PROTOCOL ZERO — A.E.G.I.S. Tactical Overwatch real-time voice & squad intelligence module powered by Gemini Live API (v1beta Live Interactions).",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "main": "./dist/server_token_mint.js",
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "start:token-broker": "node ./dist/server_token_mint.js"
+  },
+  "dependencies": {
+    "@google/genai": "^3.11.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  },
+  "keywords": [
+    "ironbound-protocol-zero",
+    "gemini-live-1",
+    "gemini-live-duplex-1",
+    "webrtc",
+    "tactical-overwatch",
+    "steam",
+    "ue5"
+  ],
+  "license": "UNLICENSED"
+}

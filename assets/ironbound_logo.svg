@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-labelledby="ibLogoTitle ibLogoDesc">
+  <title id="ibLogoTitle">IRONBOUND: PROTOCOL ZERO — Official Vector Emblem &amp; Logotype</title>
+  <desc id="ibLogoDesc">Tactical brutalist hexagonal Aegis shield with split Zero-Point Core chevron and precision military-industrial logotype.</desc>
+  <defs>
+    <linearGradient id="bgPlate" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B0E14"/>
+      <stop offset="60%" stop-color="#131924"/>
+      <stop offset="100%" stop-color="#090C12"/>
+    </linearGradient>
+    <linearGradient id="titaniumGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="52%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="amberCore" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="55%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="cyanScan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#06B6D4" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="microGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#94A3B8" stroke-width="0.5" stroke-opacity="0.08"/>
+    </pattern>
+    <filter id="amberGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Outer Tactical Plate -->
+  <rect x="4" y="4" width="952" height="312" rx="4" fill="url(#bgPlate)" stroke="#1E293B" stroke-width="2"/>
+  <rect x="4" y="4" width="952" height="312" fill="url(#microGrid)"/>
+
+  <!-- Chamfered Corner Brackets -->
+  <g stroke="#F59E0B" stroke-width="2.5" fill="none">
+    <path d="M 18 42 L 18 18 L 46 18"/>
+    <path d="M 942 42 L 942 18 L 914 18"/>
+    <path d="M 18 278 L 18 302 L 46 302"/>
+    <path d="M 942 278 L 942 302 L 914 302"/>
+  </g>
+
+  <!-- Telemetry Micro-Header -->
+  <g font-family="'JetBrains Mono', 'Consolas', monospace" font-size="10" fill="#64748B" letter-spacing="2">
+    <text x="58" y="26">SYS // MERIDIAN-RING-00</text>
+    <text x="720" y="26">AEGIS.VANGUARD // REV.4.0</text>
+    <text x="58" y="300">SEC.CLASS: PROTOCOL-ZERO</text>
+    <text x="774" y="300">GRID // 4V4V4VE</text>
+  </g>
+
+  <!-- EMBLEM MARK (Left Center: cx=168, cy=160) -->
+  <g transform="translate(168, 160)">
+    <!-- Shattered Orbital Ring Arcs -->
+    <circle cx="0" cy="0" r="112" fill="none" stroke="#1E293B" stroke-width="1.5" stroke-dasharray="18 8 4 8"/>
+    <path d="M -97 -56 A 112 112 0 0 1 82 -76" fill="none" stroke="#06B6D4" stroke-width="2.5" stroke-opacity="0.85"/>
+    <path d="M 98 54 A 112 112 0 0 1 -78 80" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-opacity="0.85"/>
+
+    <!-- Heavy Hexagonal Vanguard Chassis -->
+    <polygon points="0,-96 83,-48 83,48 0,96 -83,48 -83,-48" fill="#0B0E14" stroke="url(#titaniumGrad)" stroke-width="5" stroke-linejoin="miter"/>
+    <polygon points="0,-82 71,-41 71,41 0,82 -71,41 -71,-41" fill="#131924" stroke="#334155" stroke-width="1.5"/>
+
+    <!-- Hazard Diagonal Armor Ribs -->
+    <path d="M -71 -16 L -42 -16 L -28 -41 L -56 -41 Z" fill="#1E293B"/>
+    <path d="M 71 -16 L 42 -16 L 28 -41 L 56 -41 Z" fill="#1E293B"/>
+
+    <!-- Split "0" Zero-Point Core & Vanguard Chevron -->
+    <path d="M 0 -58 L 44 -20 L 44 16 L 14 -10 L 14 -30 L 0 -42 L -14 -30 L -14 -10 L -44 16 L -44 -20 Z" fill="url(#titaniumGrad)"/>
+    <path d="M -44 26 L -14 0 L -14 28 L 0 40 L 14 28 L 14 0 L 44 26 L 0 64 Z" fill="url(#amberCore)" filter="url(#amberGlow)"/>
+
+    <!-- Central Zero-Point Singularity Diamond -->
+    <polygon points="0,-16 14,0 0,16 -14,0" fill="#F59E0B" filter="url(#amberGlow)"/>
+    <polygon points="0,-7 6,0 0,7 -6,0" fill="#FFFBEB"/>
+
+    <!-- Crosshair Reticle Ticks -->
+    <line x1="-104" y1="0" x2="-86" y2="0" stroke="#06B6D4" stroke-width="2"/>
+    <line x1="86" y1="0" x2="104" y2="0" stroke="#06B6D4" stroke-width="2"/>
+    <line x1="0" y1="-108" x2="0" y2="-98" stroke="#F59E0B" stroke-width="2"/>
+    <line x1="0" y1="98" x2="0" y2="108" stroke="#F59E0B" stroke-width="2"/>
+  </g>
+
+  <!-- Vertical Tactical Divider -->
+  <line x1="312" y1="54" x2="312" y2="266" stroke="#1E293B" stroke-width="2"/>
+  <rect x="310" y="132" width="4" height="56" fill="#F59E0B"/>
+
+  <!-- PRIMARY LOGOTYPE: IRONBOUND -->
+  <g transform="translate(344, 0)">
+    <!-- Top Faction Tag -->
+    <rect x="2" y="64" width="10" height="10" fill="#F59E0B"/>
+    <text x="20" y="73" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="12" font-weight="700" fill="#06B6D4" letter-spacing="4">SQUAD TACTICAL MECHANIZED WARFARE</text>
+
+    <!-- Main Stencil Title -->
+    <text x="0" y="164" font-family="'Chakra Petch', 'Rajdhani', 'Bahnschrift', 'Arial Black', sans-serif" font-size="88" font-weight="800" fill="url(#titaniumGrad)" letter-spacing="7">IRONBOUND</text>
+
+    <!-- Laser Cut Stencil Slit Across Wordmark -->
+    <rect x="0" y="127" width="572" height="3.5" fill="#131924" opacity="0.82"/>
+    <rect x="0" y="180" width="568" height="2" fill="url(#cyanScan)"/>
+
+    <!-- Sub-header Bar: PROTOCOL ZERO -->
+    <g transform="translate(0, 198)">
+      <polygon points="0,0 374,0 390,19 374,38 0,38" fill="#F59E0B"/>
+      <text x="18" y="26" font-family="'Chakra Petch', 'Rajdhani', 'Bahnschrift', sans-serif" font-size="24" font-weight="800" fill="#0B0E14" letter-spacing="8">PROTOCOL ZERO</text>
+
+      <!-- Status Telemetry Pill -->
+      <rect x="406" y="3" width="162" height="32" rx="2" fill="#0B0E14" stroke="#EF4444" stroke-width="1.5"/>
+      <circle cx="424" cy="19" r="4.5" fill="#EF4444"/>
+      <text x="438" y="23" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="11" font-weight="700" fill="#E2E8F0" letter-spacing="1.8">RING BREACH</text>
+    </g>
+
+    <!-- Tagline Footer -->
+    <text x="2" y="262" font-family="'Inter', 'Segoe UI', sans-serif" font-size="12.5" font-weight="600" fill="#94A3B8" letter-spacing="2.4">OUTTHINK. OUTGUN. OUTLAST. // PC &amp; STEAM DECK</text>
+  </g>
+</svg>
