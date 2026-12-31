@@ -1,5 +1,5 @@
 // ============================================================================
-// IRONBOUND: PROTOCOL ZERO v2.0 — Top-5 Global Tier 2.5D Tactical Renderer
+// IRONBOUND: PROTOCOL ZERO v2.0 -- Top-5 Global Tier 2.5D Tactical Renderer
 // Features:
 //  - True 2D Raycasted Line-of-Sight Fog-of-War & Acoustic Sonar Radar Ripples
 //  - Live Dynamic CVD Accessibility Palette Sync in Canvas (4 Modes)
@@ -503,7 +503,7 @@ export class TacticalRenderer {
       ctx.font = 'bold 11px monospace';
       ctx.textAlign = 'center';
       const label = c.weaponName || c.weaponId || c.name || 'PROTOTYPE';
-      ctx.fillText(`★ [G] ${label}`, c.x, c.y - 26);
+      ctx.fillText(`[*] [G] ${label}`, c.x, c.y - 26);
       ctx.restore();
     }
   }
@@ -976,7 +976,7 @@ export class TacticalRenderer {
         ctx.fillStyle = holdsContraband && isEnemy ? this.palette.violet : '#E2E8F0';
         ctx.font = 'bold 10px monospace';
         ctx.textAlign = 'center';
-        const tag = holdsContraband && isEnemy ? `★ HVT [${op.tempWeapon?.name || 'PROTOTYPE'}]` : (op.name || op.roleId || 'UNIT');
+        const tag = holdsContraband && isEnemy ? `[*] HVT [${op.tempWeapon?.name || 'PROTOTYPE'}]` : (op.name || op.roleId || 'UNIT');
         ctx.fillText(tag, 0, -r - 16);
       }
 

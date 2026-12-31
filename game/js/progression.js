@@ -695,7 +695,7 @@ export const HANGAR_MODULES = Object.freeze({
       frameId: 'ANVIL',
       hardpoint: 'COUNTERMEASURE',
       tier: 2,
-      name: '360° Trophy-APS Siege Array',
+      name: '360 deg Trophy-APS Siege Array',
       costScrap: 1800,
       costZPC: 2,
       costAC: 0,
@@ -811,7 +811,7 @@ export const HANGAR_MODULES = Object.freeze({
 });
 
 /**
- * 12 Exclusive Mythic Boss & Anomaly Relics across Acts I–III (v2.0 Special Rewards)
+ * 12 Exclusive Mythic Boss & Anomaly Relics across Acts I-III (v2.0 Special Rewards)
  */
 export const MYTHIC_RELICS = Object.freeze([
   Object.freeze({
@@ -911,7 +911,7 @@ export const MYTHIC_RELICS = Object.freeze([
     rarity: 'MYTHIC',
     shardCost: 3,
     prestigeTitle: 'Cortex Exorcist',
-    trophyDesc: 'Crystalline quantum neural matrix preserved at -210°C.'
+    trophyDesc: 'Crystalline quantum neural matrix preserved at -210 degC.'
   }),
   Object.freeze({
     id: 'relic_spire_elevator_capstone',
@@ -955,7 +955,7 @@ export const DAILY_TACTICAL_CONTRACTS = Object.freeze([
   Object.freeze({
     id: 'contract_coolant_virtuoso',
     name: 'Thermal Virtuoso',
-    description: 'Execute 3 Active Coolant Purges (90–99% precision heat vent) in a single match.',
+    description: 'Execute 3 Active Coolant Purges (90-99% precision heat vent) in a single match.',
     metric: 'coolantPurges',
     target: 3,
     singleMatch: true,
@@ -1000,7 +1000,7 @@ export const DAILY_TACTICAL_CONTRACTS = Object.freeze([
   Object.freeze({
     id: 'contract_apex_harvester',
     name: 'Apex Core Harvester',
-    description: 'Extract 3 Zero-Point Cores or eliminate a Sector Apex Boss across Act I–III deployments.',
+    description: 'Extract 3 Zero-Point Cores or eliminate a Sector Apex Boss across Act I-III deployments.',
     metric: 'zpcOrBossScore',
     target: 3,
     singleMatch: false,

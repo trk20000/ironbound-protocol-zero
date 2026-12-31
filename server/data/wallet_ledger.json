@@ -263,6 +263,270 @@
       },
       "issuedAt": "2026-12-31T20:46:50.049Z",
       "signature": "bbec5c000284e829fc5b31a511b33d3a52813f5760dbef354b8dc1b8d847cbc0"
+    },
+    {
+      "txId": "tx_365628ebd4d5",
+      "type": "STORE_TRANSACTION",
+      "action": "STEAM_MICROTXN_TOPUP",
+      "operatorId": "v2_audit_op_1798751630570",
+      "details": {
+        "packId": "pack_2200",
+        "aegisCreditsGranted": 2200,
+        "steamOrderId": "1798751630591841"
+      },
+      "balancesAfter": {
+        "salvageScrap": 600,
+        "zeroPointCores": 2,
+        "aegisCredits": 2700,
+        "warMedals": 45
+      },
+      "vipActive": false,
+      "contrabandTokens": 1,
+      "issuedAt": "2026-12-31T21:13:50.598Z",
+      "signature": "442270773bfe086f28ee5bbcaa76c314fdf79b148a2362ce265601b5b9c7c058"
+    },
+    {
+      "txId": "tx_fc00535dab80",
+      "type": "STORE_TRANSACTION",
+      "action": "UNLOCK_VIP_PASS",
+      "operatorId": "v2_audit_op_1798751630570",
+      "details": {
+        "itemId": "vip_vanguard_prime",
+        "costAC": 1500,
+        "vipActive": true,
+        "bonusContrabandTokens": 3
+      },
+      "balancesAfter": {
+        "salvageScrap": 600,
+        "zeroPointCores": 2,
+        "aegisCredits": 1200,
+        "warMedals": 45
+      },
+      "vipActive": true,
+      "contrabandTokens": 4,
+      "issuedAt": "2026-12-31T21:13:50.621Z",
+      "signature": "3c7bb37e35c84399dc2c08fa3498b3820c0ae2c4abb890d1df40df00411a2184"
+    },
+    {
+      "receiptId": "rcpt_909f056f016a",
+      "type": "MATCH_COMPLETE",
+      "operatorId": "v2_audit_op_1798751630570",
+      "stageId": "syndicate_vault",
+      "outcome": "EXTRACTED",
+      "durationSec": 360,
+      "vipApplied": true,
+      "blackboxInsuranceRate": null,
+      "omegaWagerWon": true,
+      "credited": {
+        "salvageScrap": 2500,
+        "zeroPointCores": 3,
+        "aegisCredits": 50,
+        "warMedals": 31,
+        "contrabandTokens": 1,
+        "mythicRelicShards": 1,
+        "xp": 2000,
+        "srDelta": 88
+      },
+      "issuedAt": "2026-12-31T21:13:50.634Z",
+      "signature": "032945db0ea3756632b52622661d1c1af4e61b1a8a468fe0473d866ddb11bf22"
+    },
+    {
+      "txId": "tx_536c7327ebce",
+      "type": "STORE_TRANSACTION",
+      "action": "STEAM_MICROTXN_TOPUP",
+      "operatorId": "v2_audit_op_1798751663605",
+      "details": {
+        "packId": "pack_2200",
+        "aegisCreditsGranted": 2200,
+        "steamOrderId": "1798751663632689"
+      },
+      "balancesAfter": {
+        "salvageScrap": 600,
+        "zeroPointCores": 2,
+        "aegisCredits": 2700,
+        "warMedals": 45
+      },
+      "vipActive": false,
+      "contrabandTokens": 1,
+      "issuedAt": "2026-12-31T21:14:23.634Z",
+      "signature": "aac04601470041289980cd53052139986d5c252e9fa5ab1e86bcf8365e24813e"
+    },
+    {
+      "txId": "tx_f9e760c31a9b",
+      "type": "STORE_TRANSACTION",
+      "action": "UNLOCK_VIP_PASS",
+      "operatorId": "v2_audit_op_1798751663605",
+      "details": {
+        "itemId": "vip_vanguard_prime",
+        "costAC": 1500,
+        "vipActive": true,
+        "bonusContrabandTokens": 3
+      },
+      "balancesAfter": {
+        "salvageScrap": 600,
+        "zeroPointCores": 2,
+        "aegisCredits": 1200,
+        "warMedals": 45
+      },
+      "vipActive": true,
+      "contrabandTokens": 4,
+      "issuedAt": "2026-12-31T21:14:23.665Z",
+      "signature": "fc276fad69478fdc1bcee5c59f0caa325c18970c92dfadd4947566cb02018a1b"
+    },
+    {
+      "receiptId": "rcpt_0b0b1ae1e37e",
+      "type": "MATCH_COMPLETE",
+      "operatorId": "v2_audit_op_1798751663605",
+      "stageId": "syndicate_vault",
+      "outcome": "EXTRACTED",
+      "durationSec": 360,
+      "vipApplied": true,
+      "blackboxInsuranceRate": null,
+      "omegaWagerWon": true,
+      "credited": {
+        "salvageScrap": 2500,
+        "zeroPointCores": 3,
+        "aegisCredits": 50,
+        "warMedals": 31,
+        "contrabandTokens": 1,
+        "mythicRelicShards": 1,
+        "xp": 2000,
+        "srDelta": 88
+      },
+      "issuedAt": "2026-12-31T21:14:23.679Z",
+      "signature": "c1e4d637cd560df62a666e4414e7f0981f7e0f0aa6c5c4c1cb689c76cf4d7637"
+    },
+    {
+      "txId": "tx_d9d5cc7085cb",
+      "type": "STORE_TRANSACTION",
+      "action": "STEAM_MICROTXN_TOPUP",
+      "operatorId": "v2_audit_op_1798757298129",
+      "details": {
+        "packId": "pack_2200",
+        "aegisCreditsGranted": 2200,
+        "steamOrderId": "1798757298150589"
+      },
+      "balancesAfter": {
+        "salvageScrap": 600,
+        "zeroPointCores": 2,
+        "aegisCredits": 2700,
+        "warMedals": 45
+      },
+      "vipActive": false,
+      "contrabandTokens": 1,
+      "issuedAt": "2026-12-31T22:48:18.157Z",
+      "signature": "8c61580f0e572db97c8e09e9ca6663a22f8de87a6e86e250f513adb6f46f88ce"
+    },
+    {
+      "txId": "tx_f17668a160df",
+      "type": "STORE_TRANSACTION",
+      "action": "UNLOCK_VIP_PASS",
+      "operatorId": "v2_audit_op_1798757298129",
+      "details": {
+        "itemId": "vip_vanguard_prime",
+        "costAC": 1500,
+        "vipActive": true,
+        "bonusContrabandTokens": 3
+      },
+      "balancesAfter": {
+        "salvageScrap": 600,
+        "zeroPointCores": 2,
+        "aegisCredits": 1200,
+        "warMedals": 45
+      },
+      "vipActive": true,
+      "contrabandTokens": 4,
+      "issuedAt": "2026-12-31T22:48:18.191Z",
+      "signature": "3ec1f7e8e091f6acbb1a1655226cf7303e090bd9bbd1bbc82cbabd86d7951751"
+    },
+    {
+      "receiptId": "rcpt_c3faf0df47a1",
+      "type": "MATCH_COMPLETE",
+      "operatorId": "v2_audit_op_1798757298129",
+      "stageId": "syndicate_vault",
+      "outcome": "EXTRACTED",
+      "durationSec": 360,
+      "vipApplied": true,
+      "blackboxInsuranceRate": null,
+      "omegaWagerWon": true,
+      "credited": {
+        "salvageScrap": 2500,
+        "zeroPointCores": 3,
+        "aegisCredits": 50,
+        "warMedals": 31,
+        "contrabandTokens": 1,
+        "mythicRelicShards": 1,
+        "xp": 2000,
+        "srDelta": 88
+      },
+      "issuedAt": "2026-12-31T22:48:18.218Z",
+      "signature": "a2ad99f7b4b62829c8bba84565b3e3c199de58a49c293de0b96f93e70f2a4bce"
+    },
+    {
+      "txId": "tx_c7030d794731",
+      "type": "STORE_TRANSACTION",
+      "action": "STEAM_MICROTXN_TOPUP",
+      "operatorId": "v2_audit_op_1798757376298",
+      "details": {
+        "packId": "pack_2200",
+        "aegisCreditsGranted": 2200,
+        "steamOrderId": "1798757376330998"
+      },
+      "balancesAfter": {
+        "salvageScrap": 600,
+        "zeroPointCores": 2,
+        "aegisCredits": 2700,
+        "warMedals": 45
+      },
+      "vipActive": false,
+      "contrabandTokens": 1,
+      "issuedAt": "2026-12-31T22:49:36.344Z",
+      "signature": "3afc51f359d4d614da666619c1be258c019d55bfac09b68aa23f4e02767d584c"
+    },
+    {
+      "txId": "tx_8387d89a0031",
+      "type": "STORE_TRANSACTION",
+      "action": "UNLOCK_VIP_PASS",
+      "operatorId": "v2_audit_op_1798757376298",
+      "details": {
+        "itemId": "vip_vanguard_prime",
+        "costAC": 1500,
+        "vipActive": true,
+        "bonusContrabandTokens": 3
+      },
+      "balancesAfter": {
+        "salvageScrap": 600,
+        "zeroPointCores": 2,
+        "aegisCredits": 1200,
+        "warMedals": 45
+      },
+      "vipActive": true,
+      "contrabandTokens": 4,
+      "issuedAt": "2026-12-31T22:49:36.381Z",
+      "signature": "3973f2fa22e12425e6bfc27ad9e4018a7cd24e218edf52efff6a562de4b0e04a"
+    },
+    {
+      "receiptId": "rcpt_9b7f6446d0b8",
+      "type": "MATCH_COMPLETE",
+      "operatorId": "v2_audit_op_1798757376298",
+      "stageId": "syndicate_vault",
+      "outcome": "EXTRACTED",
+      "durationSec": 360,
+      "vipApplied": true,
+      "blackboxInsuranceRate": null,
+      "omegaWagerWon": true,
+      "credited": {
+        "salvageScrap": 2500,
+        "zeroPointCores": 3,
+        "aegisCredits": 50,
+        "warMedals": 31,
+        "contrabandTokens": 1,
+        "mythicRelicShards": 1,
+        "xp": 2000,
+        "srDelta": 88
+      },
+      "issuedAt": "2026-12-31T22:49:36.410Z",
+      "signature": "c28f60bc90fbbc115be7d7ca4e85b7c6736f872570231e649bea2b93186a7cb7"
     }
   ]
 }

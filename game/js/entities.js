@@ -1,5 +1,5 @@
-// IRONBOUND: PROTOCOL ZERO — Combat Operators, Role Abilities, Deployables & 8 Cross-Role Combos
-// Implements Chapter 02 GDD Sections 1.1–2.2 (Native ES Module for Browser & Node.js >=20)
+// IRONBOUND: PROTOCOL ZERO -- Combat Operators, Role Abilities, Deployables & 8 Cross-Role Combos
+// Implements Chapter 02 GDD Sections 1.1-2.2 (Native ES Module for Browser & Node.js >=20)
 
 import * as Constants from './constants.js';
 import { PALETTE, SCALE, GAME_CONFIG, ROLES, WEAPONS } from './constants.js';

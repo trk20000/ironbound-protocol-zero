@@ -105,6 +105,12 @@ export class InputManager {
 
     this._radialAnchor = { active: false, startX: 0, startY: 0, lastSector: -1, justReleasedSector: -1 };
     this._mockGamepad = null;
+    this.lookDeltaX = 0;
+    this.lookDeltaY = 0;
+    this.pitch = 0.04;
+    this.pointerLocked = false;
+    this._lastClientX = null;
+    this._lastClientY = null;
     this._justPressed = new Set();
     this._manualFrameLifecycle = false;
     this._camera = { x: 0, y: 0, zoom: 1 };
@@ -199,12 +205,40 @@ export class InputManager {
 
     const onMouseMove = (e) => {
       updatePointerPosition(e);
+      const isLocked = Boolean(
+        this._window?.document?.pointerLockElement &&
+        this._window.document.pointerLockElement === this._canvas
+      );
+      this.pointerLocked = isLocked;
+      if (isLocked) {
+        this.lookDeltaX += Number(e.movementX) || 0;
+        this.lookDeltaY += Number(e.movementY) || 0;
+      } else if (typeof e.clientX === 'number') {
+        if (this._lastClientX !== null) {
+          const dx = e.clientX - this._lastClientX;
+          const dy = e.clientY - this._lastClientY;
+          if (Math.abs(dx) < 120) this.lookDeltaX += dx * 0.72;
+          if (Math.abs(dy) < 120) this.lookDeltaY += dy * 0.55;
+        }
+        this._lastClientX = e.clientX;
+        this._lastClientY = e.clientY;
+      }
     };
 
     const onMouseDown = (e) => {
       if (isTextInputFocused(e)) return;
       updatePointerPosition(e);
       if (e.button === 0) {
+        if (
+          this._canvas &&
+          typeof this._canvas.requestPointerLock === 'function' &&
+          this._window?.document?.pointerLockElement !== this._canvas
+        ) {
+          try {
+            const p = this._canvas.requestPointerLock();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_err) {}
+        }
         if (!this.mouse.down) this.mouse.justClicked = true;
         this.mouse.down = true;
         this.mouse.leftDown = true;
@@ -291,6 +325,19 @@ export class InputManager {
     this.gamepad.rtDown = false;
     this.gamepad.ltDown = false;
     this._radialAnchor.active = false;
+    this.lookDeltaX = 0;
+    this.lookDeltaY = 0;
+    this._lastClientX = null;
+    this._lastClientY = null;
+  }
+
+  consumeLookDelta() {
+    const dx = this.lookDeltaX;
+    const dy = this.lookDeltaY;
+    this.lookDeltaX = 0;
+    this.lookDeltaY = 0;
+    this.pitch = Math.max(-0.34, Math.min(0.28, this.pitch - dy * 0.002));
+    return { dx, dy, pitch: this.pitch };
   }
 
   isDown(code) {

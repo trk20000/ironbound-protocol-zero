@@ -1,6 +1,8 @@
 # Dependencies & build output
 node_modules/
 dist/
+itch_build/
+crazygames_build/
 src/tactical_voice_ai/node_modules/
 src/tactical_voice_ai/dist/
 steam_pipe/output/

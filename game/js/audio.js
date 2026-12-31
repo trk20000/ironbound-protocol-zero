@@ -370,7 +370,7 @@ export class TacticalAudioEngine {
   }
 
   /**
-   * Unmistakable Chapter 02 >=62° glancing deflection metallic whine & spark ping.
+   * Unmistakable Chapter 02 >=62 deg glancing deflection metallic whine & spark ping.
    */
   playRicochet() {
     const ctx = this._ensureContext();

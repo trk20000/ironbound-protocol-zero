@@ -54,5 +54,61 @@
     "status": "FINALIZED",
     "finalizedAt": "2026-12-31T20:46:50.004Z",
     "signature": "1001baaddb2c7966cb15887f01095fa35b59f44ed604c31ab888f94a62983129"
+  },
+  "1798751630591841": {
+    "appId": 3140900,
+    "orderId": "1798751630591841",
+    "transId": "720575940442014071",
+    "operatorId": "v2_audit_op_1798751630570",
+    "steamId64": "76561198000000001",
+    "packId": "pack_2200",
+    "aegisCreditsGranted": 2200,
+    "amountCentsUsd": 1999,
+    "currency": "USD",
+    "status": "FINALIZED",
+    "finalizedAt": "2026-12-31T21:13:50.591Z",
+    "signature": "4531cbdee1a7c3f70810cd04904d346e7c9ae830ef31605d832fe77765130b63"
+  },
+  "1798751663632689": {
+    "appId": 3140900,
+    "orderId": "1798751663632689",
+    "transId": "720575940832350982",
+    "operatorId": "v2_audit_op_1798751663605",
+    "steamId64": "76561198000000001",
+    "packId": "pack_2200",
+    "aegisCreditsGranted": 2200,
+    "amountCentsUsd": 1999,
+    "currency": "USD",
+    "status": "FINALIZED",
+    "finalizedAt": "2026-12-31T21:14:23.632Z",
+    "signature": "4c837f25d23a4f0355f1c01d8efb39f2f8fc6e8ca2570f28b71558d9aab0e9ec"
+  },
+  "1798757298150589": {
+    "appId": 3140900,
+    "orderId": "1798757298150589",
+    "transId": "720575940487283043",
+    "operatorId": "v2_audit_op_1798757298129",
+    "steamId64": "76561198000000001",
+    "packId": "pack_2200",
+    "aegisCreditsGranted": 2200,
+    "amountCentsUsd": 1999,
+    "currency": "USD",
+    "status": "FINALIZED",
+    "finalizedAt": "2026-12-31T22:48:18.150Z",
+    "signature": "0f511981cc7ff28d1903f20eb18e4d3865575989103d54958cd5f2e1f8ae84b2"
+  },
+  "1798757376330998": {
+    "appId": 3140900,
+    "orderId": "1798757376330998",
+    "transId": "720575940306475085",
+    "operatorId": "v2_audit_op_1798757376298",
+    "steamId64": "76561198000000001",
+    "packId": "pack_2200",
+    "aegisCreditsGranted": 2200,
+    "amountCentsUsd": 1999,
+    "currency": "USD",
+    "status": "FINALIZED",
+    "finalizedAt": "2026-12-31T22:49:36.330Z",
+    "signature": "324ad2abcf18379495bf91e8704ead09a9170204899698701bfb21a31c27f0c1"
   }
 }

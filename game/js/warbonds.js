@@ -58,16 +58,16 @@ function buildWarbondDefinition({ id, name, subtitle, season, isFree, costAC, pr
 
 /**
  * Permanent Non-Expiring Tactical Warbonds Catalog:
- * 1. wb_protocol_initiate — Free 8-Page Launch Warbond (0 AC, 700 AC earnable nodes, unlocked w/ War Medals)
- * 2. wb_shattered_meridian — Season 1: Shattered Meridian (1,000 AC / $9.99, 300 AC rebates, never expires)
- * 3. wb_kestrel_uprising — Season 2: Kestrel Uprising (1,000 AC / $9.99, 300 AC rebates, never expires)
- * 4. wb_iron_eclipse — Season 3: Iron Eclipse (1,000 AC / $9.99, 300 AC rebates, never expires)
+ * 1. wb_protocol_initiate -- Free 8-Page Launch Warbond (0 AC, 700 AC earnable nodes, unlocked w/ War Medals)
+ * 2. wb_shattered_meridian -- Season 1: Shattered Meridian (1,000 AC / $9.99, 300 AC rebates, never expires)
+ * 3. wb_kestrel_uprising -- Season 2: Kestrel Uprising (1,000 AC / $9.99, 300 AC rebates, never expires)
+ * 4. wb_iron_eclipse -- Season 3: Iron Eclipse (1,000 AC / $9.99, 300 AC rebates, never expires)
  */
 export const WARBONDS = Object.freeze([
   buildWarbondDefinition({
     id: 'wb_protocol_initiate',
     name: 'Protocol Initiate',
-    subtitle: '8-Page Foundational Vanguard Launch Warbond — Included Free with Standard Edition',
+    subtitle: '8-Page Foundational Vanguard Launch Warbond -- Included Free with Standard Edition',
     season: 'Launch Foundation',
     isFree: true,
     costAC: 0,
@@ -160,7 +160,7 @@ export const WARBONDS = Object.freeze([
   buildWarbondDefinition({
     id: 'wb_shattered_meridian',
     name: 'Season 1: Shattered Meridian',
-    subtitle: 'Founders of Meridian & Tartarus Siege Corps Collection — Never Expires',
+    subtitle: 'Founders of Meridian & Tartarus Siege Corps Collection -- Never Expires',
     season: 'Season 1',
     isFree: false,
     costAC: 1000,
@@ -203,7 +203,7 @@ export const WARBONDS = Object.freeze([
   buildWarbondDefinition({
     id: 'wb_kestrel_uprising',
     name: 'Season 2: Kestrel Uprising',
-    subtitle: 'Kestrel Black-Ops Cyber-EW & Zero-G Shipyard Collection — Never Expires',
+    subtitle: 'Kestrel Black-Ops Cyber-EW & Zero-G Shipyard Collection -- Never Expires',
     season: 'Season 2',
     isFree: false,
     costAC: 1000,
@@ -246,7 +246,7 @@ export const WARBONDS = Object.freeze([
   buildWarbondDefinition({
     id: 'wb_iron_eclipse',
     name: 'Season 3: Iron Eclipse',
-    subtitle: 'Solaris Hazmat Guard & Swarm-Hunter Trophy Collection — Never Expires',
+    subtitle: 'Solaris Hazmat Guard & Swarm-Hunter Trophy Collection -- Never Expires',
     season: 'Season 3',
     isFree: false,
     costAC: 1000,
@@ -288,7 +288,7 @@ export const WARBONDS = Object.freeze([
 ]);
 
 /**
- * The Quartermaster Exchange — Direct-Purchase Lore-Authentic Cosmetics
+ * The Quartermaster Exchange -- Direct-Purchase Lore-Authentic Cosmetics
  * Zero loot boxes, zero RNG, zero permanent combat stat advantages.
  */
 export const QUARTERMASTER_STORE = Object.freeze([
@@ -376,7 +376,7 @@ export const QUARTERMASTER_STORE = Object.freeze([
 ]);
 
 /**
- * v2.0 Paid Competitive Convenience & Prestige Catalog — VIP Command Pass
+ * v2.0 Paid Competitive Convenience & Prestige Catalog -- VIP Command Pass
  * Strictly zero permanent HP/damage/AP inflation. Contraband Prototype Tokens yield volatile
  * 1-sortie burn-in weapons that are FULL-LOOT DROPPABLE ON DEATH so skilled base players can hunt & steal them!
  */
@@ -384,7 +384,7 @@ export const VIP_PASS_CATALOG = Object.freeze([
   Object.freeze({
     id: 'vip_vanguard_prime',
     name: 'Vanguard Prime VIP Command Pass',
-    subtitle: 'Seasonal Command Membership — 50% Blackbox Insurance, +25% XP/Medals, Custom Anomaly Host & 3 Contraband Tokens',
+    subtitle: 'Seasonal Command Membership -- 50% Blackbox Insurance, +25% XP/Medals, Custom Anomaly Host & 3 Contraband Tokens',
     costAC: 1500,
     priceUSD: 14.99,
     blackboxInsuranceRate: 0.50,
@@ -444,7 +444,7 @@ export const CONTRABAND_REQUISITIONS = Object.freeze([
 ]);
 
 /**
- * Transparent 1:1 Aegis Credit Packs — Zero Odd-Currency Dark Patterns ($9.99 = 1,000 AC = 1 Warbond)
+ * Transparent 1:1 Aegis Credit Packs -- Zero Odd-Currency Dark Patterns ($9.99 = 1,000 AC = 1 Warbond)
  */
 export const AEGIS_CREDIT_PACKS = Object.freeze([
   Object.freeze({ id: 'pack_500', name: 'Tactical Top-Up', baseAC: 500, bonusAC: 0, totalAC: 500, priceUSD: 4.99 }),
@@ -928,7 +928,7 @@ export class StoreManager {
     return {
       ok: true,
       isSandboxSimulation: true,
-      sandboxLabel: `SANDBOX PREVIEW ONLY — Simulated $${pack.priceUSD.toFixed(2)} USD = ${pack.totalAC} AC (1:1 Transparent Pricing, Zero Odd-Currency Leftover)`,
+      sandboxLabel: `SANDBOX PREVIEW ONLY -- Simulated $${pack.priceUSD.toFixed(2)} USD = ${pack.totalAC} AC (1:1 Transparent Pricing, Zero Odd-Currency Leftover)`,
       pack,
       acAdded: pack.totalAC,
       newBalanceAC: profile.currencies.aegisCredits

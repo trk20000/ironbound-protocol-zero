@@ -1,5 +1,5 @@
-// IRONBOUND: PROTOCOL ZERO — Friendly Squad Tactical AI, Kestrel PMC Rivals, Iron Swarm & 5 Apex Bosses
-// Implements Chapter 02 GDD Sections 2.1–2.2 & 4.2 (Native ES Module for Browser & Node.js >=20)
+// IRONBOUND: PROTOCOL ZERO -- Friendly Squad Tactical AI, Kestrel PMC Rivals, Iron Swarm & 5 Apex Bosses
+// Implements Chapter 02 GDD Sections 2.1-2.2 & 4.2 (Native ES Module for Browser & Node.js >=20)
 
 import * as Constants from './constants.js';
 import { PALETTE, SCALE, GAME_CONFIG, ROLES, WEAPONS } from './constants.js';

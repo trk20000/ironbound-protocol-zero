@@ -1,5 +1,5 @@
-// IRONBOUND: PROTOCOL ZERO — Vanguard Frames, Support Rigs, T-Watt Economy & Rodeo Counterplay
-// Implements Chapter 02 GDD Section 3.1–3.3 (Native ES Module for Browser & Node.js >=20)
+// IRONBOUND: PROTOCOL ZERO -- Vanguard Frames, Support Rigs, T-Watt Economy & Rodeo Counterplay
+// Implements Chapter 02 GDD Section 3.1-3.3 (Native ES Module for Browser & Node.js >=20)
 
 import * as Constants from './constants.js';
 import { PALETTE, SCALE, GAME_CONFIG, FRAMES, WEAPONS } from './constants.js';
@@ -1212,7 +1212,7 @@ export class VanguardFrame {
       ? hitPartOrImpactDeg
       : null;
 
-    // Determine directional zone (Front / Flank / Rear) & Incidence Angle (0..90 deg) for 62° Glancing Ricochet!
+    // Determine directional zone (Front / Flank / Rear) & Incidence Angle (0..90 deg) for 62 deg Glancing Ricochet!
     let zone = 'FRONT';
     let impactAngleDeg = typeof hitPartOrImpactDeg === 'number' ? hitPartOrImpactDeg : 0;
 
@@ -1267,7 +1267,7 @@ export class VanguardFrame {
       }
     }
 
-    // 4. Armor Tier & 62° Glancing Ricochet Math
+    // 4. Armor Tier & 62 deg Glancing Ricochet Math
     let activeTier =
       zone === 'FRONT' ? this.frontArmorTier : zone === 'FLANK' ? this.flankArmorTier : this.rearArmorTier;
 

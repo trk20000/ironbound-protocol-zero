@@ -802,7 +802,7 @@ export const ANOMALIES = Object.freeze({
     durationSec: 60,
     minPhase: 1,
     accentColor: '#A855F7',
-    headline: 'ORBITAL CONTRABAND POD INBOUND — VOLATILE PROTOTYPE DETECTED',
+    headline: 'ORBITAL CONTRABAND POD INBOUND -- VOLATILE PROTOTYPE DETECTED',
     description: 'Calls down an unencrypted Contraband Drop-Pod carrying a live Temporary Prototype Weapon and HVT beacon.',
     rewardHint: '1x Volatile Prototype Weapon Crate + +150 Salvage Scrap'
   }),
@@ -814,7 +814,7 @@ export const ANOMALIES = Object.freeze({
     durationSec: 75,
     minPhase: 1,
     accentColor: '#F43F5E',
-    headline: 'ROGUE SYNDICATE DEFECTOR SPOTTED — INTERCEPT BEFORE EVAC',
+    headline: 'ROGUE SYNDICATE DEFECTOR SPOTTED -- INTERCEPT BEFORE EVAC',
     description: 'A heavily-armed Kestrel Defector sprints across the sector carrying a Mythic Relic Blueprint and 50 AC cache.',
     rewardHint: 'Mythic Relic Blueprint + 50 Aegis Credits + Lootable Prototype'
   }),
@@ -826,7 +826,7 @@ export const ANOMALIES = Object.freeze({
     durationSec: 45,
     minPhase: 1,
     accentColor: '#22D3EE',
-    headline: 'ARTIFICIAL GRAVITY RELAY RUPTURED — 0.25G MICRO-GRAVITY SURGE',
+    headline: 'ARTIFICIAL GRAVITY RELAY RUPTURED -- 0.25G MICRO-GRAVITY SURGE',
     description: '45-second 0.25g micro-gravity wave boosting squad movement speed, jump-jets, and ballistic velocity.',
     rewardHint: '+30% Mobility & Zero Ballistic Drag Window'
   }),
@@ -838,7 +838,7 @@ export const ANOMALIES = Object.freeze({
     durationSec: 45,
     minPhase: 2,
     accentColor: '#38BDF8',
-    headline: 'SECTOR SOLAR-EMP BLACKOUT — OPTICAL & RADAR CONES COLLAPSED',
+    headline: 'SECTOR SOLAR-EMP BLACKOUT -- OPTICAL & RADAR CONES COLLAPSED',
     description: '45s electromagnetic darkness shrinking optical vision cones while doubling stealth, melee, and Recon LIDAR value.',
     rewardHint: '2x Stealth Ambush Crit & Bonus Recon Telemetry XP'
   }),
@@ -850,7 +850,7 @@ export const ANOMALIES = Object.freeze({
     durationSec: 50,
     minPhase: 2,
     accentColor: '#EF4444',
-    headline: 'ARCHON OVERCLOCK SIGNAL — IRON SWARM FRENZY WAVE DETECTED',
+    headline: 'ARCHON OVERCLOCK SIGNAL -- IRON SWARM FRENZY WAVE DETECTED',
     description: 'Autonomous Iron Swarm units enter turbo-aggression (+35% speed) but drop double T-Watts and Salvage Scrap.',
     rewardHint: '2x Squad T-Watt & Salvage Bounty on Swarm Kills'
   }),
@@ -874,7 +874,7 @@ export const ANOMALIES = Object.freeze({
     durationSec: 70,
     minPhase: 2,
     accentColor: '#10B981',
-    headline: 'ANCIENT MERIDIAN CIPHER LOCK CRACKED — SECRET RELIC VAULT OPEN',
+    headline: 'ANCIENT MERIDIAN CIPHER LOCK CRACKED -- SECRET RELIC VAULT OPEN',
     description: 'Unseals the sector hidden Cipher Relic Vault housing a permanent Mythic Trophy Relic and Prototype cache.',
     rewardHint: '1x Mythic Boss/Anomaly Relic + Volatile Prototype Crate'
   }),
@@ -899,7 +899,7 @@ export const ANOMALY_LIST = Object.freeze(Object.values(ANOMALIES));
  */
 export const STAGE_LIST = Object.freeze([
   // =========================================================================
-  // ACT I — SURFACE SHATTER (Sectors 01 - 04)
+  // ACT I -- SURFACE SHATTER (Sectors 01 - 04)
   // =========================================================================
   Object.freeze({
     id: 'tartarus',
@@ -975,7 +975,7 @@ export const STAGE_LIST = Object.freeze([
   }),
 
   // =========================================================================
-  // ACT II — HIGH-ORBIT KESSLER RING (Sectors 05 - 08)
+  // ACT II -- HIGH-ORBIT KESSLER RING (Sectors 05 - 08)
   // =========================================================================
   Object.freeze({
     id: 'aegis',
@@ -1051,7 +1051,7 @@ export const STAGE_LIST = Object.freeze([
   }),
 
   // =========================================================================
-  // ACT III — DEEP-CORE & ENDGAME RAIDS (Sectors 09 - 12)
+  // ACT III -- DEEP-CORE & ENDGAME RAIDS (Sectors 09 - 12)
   // =========================================================================
   Object.freeze({
     id: 'cryo_catacombs',
@@ -1113,7 +1113,7 @@ export const STAGE_LIST = Object.freeze([
     actTitle: 'Act III: Deep-Core & Endgame Raids',
     sectorCode: 'SECTOR 12 // RAID',
     template: 'ZEROCORE_RAID',
-    name: 'Sector 12 — Endgame Co-op Raid: The Zero Core',
+    name: 'Sector 12 -- Endgame Co-op Raid: The Zero Core',
     shortName: 'The Zero Core',
     subtitle: '3-Encounter Synchronized Orbital Siege into the Singularity Chamber',
     mode: 'RAID',

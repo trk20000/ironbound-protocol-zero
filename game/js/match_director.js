@@ -1,5 +1,5 @@
 /**
- * IRONBOUND: PROTOCOL ZERO v2.0 — 3-Phase Match Loop, Unpredictable Black-Swan Anomaly Director,
+ * IRONBOUND: PROTOCOL ZERO v2.0 -- 3-Phase Match Loop, Unpredictable Black-Swan Anomaly Director,
  * Double-or-Nothing Protocol Omega Extraction Wager & VIP Vanguard Prime Reward Engine.
  */
 
@@ -56,7 +56,7 @@ export const PHASE_TITLES = {
 export const RAID_ENCOUNTER_TITLES = {
   1: 'Encounter 1: The Kessler Gauntlet',
   2: 'Encounter 2: Twin Conduit Synchronization',
-  3: 'Encounter 3: ARCHON-ZERO — Swarm Sovereign'
+  3: 'Encounter 3: ARCHON-ZERO -- Swarm Sovereign'
 };
 
 function emitDirectorEvent(events, payload) {
@@ -682,7 +682,7 @@ export class MatchDirector {
       phaseName: this.phaseName,
       heavyDropLaneGreen: true,
       bossName: (STAGES[this.stageId] && STAGES[this.stageId].bossName) || 'Apex Mechanized Boss',
-      message: 'PHASE 2 — HEAVY DROP LANE GREEN: Vanguard Frames unlocked, ZPC Vaults unsealed, Apex Boss active!'
+      message: 'PHASE 2 -- HEAVY DROP LANE GREEN: Vanguard Frames unlocked, ZPC Vaults unsealed, Apex Boss active!'
     });
   }
 
@@ -709,7 +709,7 @@ export class MatchDirector {
       collapseRadius: this.collapseRadius,
       extractionHoldDurationSec: this.extractionHoldDurationSec,
       omegaWagerAvailable: true,
-      message: 'PHASE 3 — PROTOCOL ZERO COLLAPSE: Secure Extraction Pad! Press [B] for 2.5x Protocol Omega Wager!'
+      message: 'PHASE 3 -- PROTOCOL ZERO COLLAPSE: Secure Extraction Pad! Press [B] for 2.5x Protocol Omega Wager!'
     });
   }
 
@@ -739,7 +739,7 @@ export class MatchDirector {
         this.escapeRunActive = true;
         this.omegaWagerAvailable = true;
         this.stats.raidEncountersCleared = 3;
-        this.phaseName = 'PROTOCOL ZERO ESCAPE RUN — 120s REACTOR COLLAPSE';
+        this.phaseName = 'PROTOCOL ZERO ESCAPE RUN -- 120s REACTOR COLLAPSE';
         if (world.extractionZones && world.extractionZones[0]) {
           this.collapseCenter = { x: world.extractionZones[0].x, y: world.extractionZones[0].y };
           this.collapseCenterX = this.collapseCenter.x;
@@ -1177,7 +1177,7 @@ export class MatchDirector {
             : 'Call Extraction Drop-Ship ([B] Omega Wager)'),
         description: this.omegaWagerActive
           ? 'Double-or-Nothing active! Survive 30s Elite Hunter siege for 2.5x Scrap & Medals + Mythic Shard!'
-          : 'Hold the landing pad inside the safe eye — or press [B] to wager haul for 2.5x rewards!',
+          : 'Hold the landing pad inside the safe eye -- or press [B] to wager haul for 2.5x rewards!',
         progress: Number(this.extractionProgress.toFixed(2)),
         target: 1,
         completed: this.matchOutcome === 'EXTRACTED',

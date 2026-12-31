@@ -1,7 +1,7 @@
 /**
  * IRONBOUND: PROTOCOL ZERO (v2.0 Top-5 Global Tier Expansion)
  * Two-Regime Hybrid Ballistic Solver (0-25m Hitscan / >25m Rigid-Body Projectiles),
- * >=62° Directional Armor Ricochet, AP5 Thin-Cover Overpenetration Spalling,
+ * >=62 deg Directional Armor Ricochet, AP5 Thin-Cover Overpenetration Spalling,
  * & 6 Exotic Temporary Prototype Weapon Special Behaviors:
  *   - vortex_pull (XR-99 Singularity Vortex Cannon)
  *   - thermite_pierce_pool (M-404 Hellbore Thermite Plasma Lance)
@@ -14,7 +14,7 @@
 import { GAME_CONFIG, PALETTE, TEMP_WEAPONS, WEAPONS } from './constants.js';
 
 /**
- * Computes Chapter 02 exact armor mitigation and >= 62° glancing angle ricochet.
+ * Computes Chapter 02 exact armor mitigation and >= 62 deg glancing angle ricochet.
  */
 export function computeArmorDamage(
   rawDamage,

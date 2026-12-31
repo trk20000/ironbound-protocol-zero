@@ -3,18 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IRONBOUND: PROTOCOL ZERO v2.0 — Playable Tactical Client</title>
+  <title>IRONBOUND: PROTOCOL ZERO v3.0 - 3D Tactical Extraction</title>
   <link rel="stylesheet" href="./css/game.css" />
 </head>
 <body data-cvd="default" data-aspect="desktop">
 
   <!-- ===================================================================== -->
-  <!-- SCREEN 1: AEGIS CARRIER COMMAND HANGAR (v2.0 META-HUB)                -->
+  <!-- SCREEN 1: AEGIS CARRIER COMMAND HANGAR (v3.0 3D META-HUB)             -->
   <!-- ===================================================================== -->
   <div id="hangarScreen" class="screen active">
     <header class="hangar-topbar">
       <div class="brand-cluster">
         <img src="../assets/ironbound_logo.svg" alt="IRONBOUND: PROTOCOL ZERO" class="hangar-logo" />
+        <button id="btnQuickDeploy3D" class="cta-launch top-deploy-btn">DEPLOY 3D MISSION &gt;&gt;</button>
       </div>
 
       <div class="profile-cluster mono">
@@ -23,34 +24,34 @@
           <div>
             <div class="op-callsign">
               <span id="uiOpName">VANGUARD-01</span>
-              <span id="uiVipCrown" class="vip-pill hidden" title="Vanguard Prime VIP: 50% Blackbox Insurance + 25% XP/Medals">★ VIP PRIME</span>
+              <span id="uiVipCrown" class="vip-pill hidden">[VIP PRIME]</span>
             </div>
             <div class="op-sr" id="uiRankTier">IRON INITIATE // 1,000 SR</div>
           </div>
         </div>
-        <div class="xp-bar-wrap" title="Operator Mastery Rank Progress (1.08M XP Curve)">
+        <div class="xp-bar-wrap" title="Operator Mastery Rank Progress">
           <div class="xp-bar-fill" id="uiXpBar" style="width: 15%"></div>
         </div>
       </div>
 
       <div class="currency-cluster mono">
-        <div class="curr-item" title="Salvage Scrap (Earned in combat, crafts Hangar &amp; Attachments)">
+        <div class="curr-item">
           <span class="curr-label">SALVAGE (SS)</span>
           <span class="curr-val" id="uiCurrSS">0</span>
         </div>
-        <div class="curr-item amber" title="Zero-Point Cores (Extracted from &lt;2.6m Infantry Vaults)">
+        <div class="curr-item amber">
           <span class="curr-label">ZERO-CORES (ZPC)</span>
           <span class="curr-val" id="uiCurrZPC">0</span>
         </div>
-        <div class="curr-item cyan" title="Aegis Credits (Up to 350 AC/wk earnable in Encrypted Bunkers)">
+        <div class="curr-item cyan">
           <span class="curr-label">AEGIS CR (AC)</span>
           <span class="curr-val" id="uiCurrAC">0</span>
         </div>
-        <div class="curr-item emerald" title="War Medals (Claims Non-Expiring Warbond Pages 1–8)">
+        <div class="curr-item emerald">
           <span class="curr-label">WAR MEDALS</span>
           <span class="curr-val" id="uiCurrWM">0</span>
         </div>
-        <div class="curr-item violet" title="Contraband Tokens (Requisitions 1-Sortie Volatile Prototype Weapons)">
+        <div class="curr-item violet">
           <span class="curr-label">CONTRABAND (CT)</span>
           <span class="curr-val" id="uiCurrCT">0</span>
         </div>
@@ -62,21 +63,20 @@
           <span class="status-pill cyan" id="uiAegisStatus">A.E.G.I.S.: READY</span>
         </div>
         <div class="pref-controls">
-          <button id="btnAspectToggle" class="util-btn" title="Switch Desktop 16:9 vs Steam Deck 1280x800 (16:10)">16:9 PC</button>
+          <button id="btnAspectToggle" class="util-btn">16:9 PC</button>
           <select id="selCvdMode" class="util-select" aria-label="Colorblind Accessibility Mode">
             <option value="default">CVD: Default</option>
             <option value="deuteranopia">Deuteranopia</option>
             <option value="protanopia">Protanopia</option>
             <option value="tritanopia">Tritanopia</option>
           </select>
-          <button id="btnAudioMute" class="util-btn" title="Toggle Spatial WebAudio Synthesizer">SFX: ON</button>
+          <button id="btnAudioMute" class="util-btn">SFX: ON</button>
         </div>
       </div>
     </header>
 
-    <!-- Hangar Primary Navigation Tabs -->
     <nav class="hangar-tabs mono" role="tablist">
-      <button class="tab-btn active" data-tab="deploy">01 // 12-SECTOR DEPLOY</button>
+      <button class="tab-btn active" data-tab="deploy">01 // 12-SECTOR 3D DEPLOY</button>
       <button class="tab-btn" data-tab="loadout">02 // SQUAD &amp; CONTRABAND ARMORY</button>
       <button class="tab-btn" data-tab="mechbay">03 // VANGUARD MECH BAY</button>
       <button class="tab-btn" data-tab="warbonds">04 // WARBONDS &amp; VIP PRIME</button>
@@ -84,12 +84,12 @@
     </nav>
 
     <main class="hangar-body">
-      <!-- TAB 1: 12-STAGE ACT I-III DEPLOY / SECTOR SELECT -->
+      <!-- TAB 1: 12-STAGE ACT I-III DEPLOY -->
       <section id="tab-deploy" class="tab-pane active">
         <div class="deploy-layout">
           <div class="panel">
             <div class="panel-header">
-              <h2>SELECT ORBITAL DROP SECTOR (12 STAGES // ACTS I–III)</h2>
+              <h2>SELECT 3D ORBITAL DROP SECTOR (12 STAGES | ACTS I-III)</h2>
               <div id="actFilterStrip" class="pill-strip mono">
                 <button type="button" class="util-btn amber act-filter-btn" data-act="0">ALL (12)</button>
                 <button type="button" class="util-btn act-filter-btn" data-act="1">ACT I: SURFACE</button>
@@ -102,17 +102,21 @@
 
           <div class="panel deploy-sidebar">
             <div class="panel-header">
-              <h2>MISSION BRIEFING &amp; TWIST CONFIG</h2>
+              <h2>MISSION BRIEFING &amp; 3D LAUNCH</h2>
               <span class="mono amber-text" id="briefModeBadge">PVPVE EXTRACTION</span>
             </div>
+
+            <button id="btnLaunchDrop" class="cta-launch">
+              DEPLOY 3D MISSION &gt;&gt;
+            </button>
 
             <div class="brief-box">
               <h3 id="briefStageTitle">SECTOR 01: FOUNDRY TARTARUS</h3>
               <p id="briefStageSub" class="muted">Shattered heavy orbital smelter above Meridian Ring.</p>
               <div class="brief-kv mono">
-                <div><span>BIOME HAZARDS:</span> <strong id="briefHazards">Molten Slag Valves</strong></div>
+                <div><span>BIOME HAZARDS:</span> <strong id="briefHazards">Molten Slag Channels</strong></div>
                 <div><span>APEX BOSS THREAT:</span> <strong id="briefBoss" class="crimson-text">Hephaestus-09 Furnace Titan</strong></div>
-                <div><span>FOG-OF-WAR &amp; SONAR:</span> <strong class="cyan-text">2D LOS Occlusion + Acoustic Radar</strong></div>
+                <div><span>3D ENGINE:</span> <strong class="cyan-text">WebGL Three.js Over-the-Shoulder 3D</strong></div>
                 <div><span>WIPE INSURANCE:</span> <strong id="briefInsuranceLabel" class="emerald-text">35% Blackbox Salvage Retained</strong></div>
               </div>
             </div>
@@ -138,7 +142,7 @@
                 <input id="inpRoomId" type="text" class="util-input" value="MERIDIAN-ALPHA" maxlength="24" />
               </label>
               <label class="field-label" style="grid-column: 1 / -1;">
-                BLACK-SWAN ANOMALY TWIST (VIP HOST OVERRIDE OR 2 RANDOM TWISTS)
+                BLACK-SWAN ANOMALY TWIST (VIP HOST OVERRIDE OR RANDOM)
                 <select id="selVipAnomaly" class="util-select full">
                   <option value="RANDOM">Unpredictable Roll (2 Random Black-Swan Anomalies)</option>
                   <option value="CONTRABAND_DROP">[VIP HOST] Force Orbital Contraband Prototype Pod</option>
@@ -152,18 +156,14 @@
               </label>
             </div>
 
-            <button id="btnLaunchDrop" class="cta-launch">
-              INITIATE ORBITAL DROP &gt;&gt;
-            </button>
-
             <div class="controls-quickref mono">
-              <strong>v2.0 CONTROLS:</strong> [WASD / L-Stick] Move · [Mouse / R-Stick] Aim · [LMB / RT] Fire · [R] Reload / 90–99% Purge · <strong>[G] Loot / Toggle Volatile Prototype Weapon</strong> · <strong>[F] Rodeo Enemy Mech / Breach</strong> · <strong>[B] Phase 3 Double-or-Nothing Omega Wager (2.5x!)</strong> · [C] Sub-Gadget · [V] Mech Drop · [TAB] Flick Radial Wheel · [T] A.E.G.I.S. Voice
+              <strong>3D CONTROLS:</strong> CLICK TO AIM 360 | WASD MOVE | SHIFT SPRINT | LMB FIRE | RMB ADS ZOOM | R RELOAD / 90-99% PURGE | G LOOT PROTOTYPE | F RODEO MECH | V CALL/EMBARK MECH | B OMEGA WAGER | TAB WHEEL | T VOICE
             </div>
           </div>
         </div>
       </section>
 
-      <!-- TAB 2: SQUAD ROLES, ZERO-SUM BENCH & VOLATILE CONTRABAND PROTOTYPES -->
+      <!-- TAB 2: SQUAD ROLES, ZERO-SUM BENCH & VOLATILE CONTRABAND -->
       <section id="tab-loadout" class="tab-pane">
         <div class="four-col-grid">
           <div class="panel">
@@ -177,7 +177,7 @@
           <div class="panel">
             <div class="panel-header">
               <h2>2. BASE ARMORY</h2>
-              <span class="mono cyan-text">0–25m HITSCAN</span>
+              <span class="mono cyan-text">0-25m HITSCAN</span>
             </div>
             <div id="weaponSelectContainer" class="stack-list compact"></div>
           </div>
@@ -194,10 +194,10 @@
           <div class="panel contraband-panel">
             <div class="panel-header">
               <h2>4. VOLATILE CONTRABAND</h2>
-              <span class="mono violet-text">1-SORTIE // FULL-LOOT!</span>
+              <span class="mono violet-text">1-SORTIE | FULL-LOOT</span>
             </div>
             <div class="muted" style="font-size:0.74rem;">
-              Burn-in exotic prototypes expire on ammo/timer depletion and <strong>drop on death for rivals to steal with [G]</strong>!
+              Burn-in exotic prototypes expire on ammo/timer depletion and <strong>drop on death for rivals to steal with [G]</strong>.
             </div>
             <div id="contrabandLockerContainer" class="stack-list compact"></div>
             <div class="subhead mono">BLACK-MARKET REQUISITION (1 CT OR 150 AC)</div>
@@ -219,7 +219,7 @@
 
           <div class="panel mech-preview-panel">
             <div class="panel-header">
-              <h2 id="mechPreviewTitle">VF-01 "BULWARK" HEAVY SIEGE MECH</h2>
+              <h2 id="mechPreviewTitle">VF-01 BULWARK HEAVY SIEGE MECH</h2>
               <span class="mono cyan-text" id="mechPatinaBadge">BATTLE-SCAR PATINA: MK-0</span>
             </div>
             <canvas id="hangarPreviewCanvas" width="460" height="320" class="hangar-canvas"></canvas>
@@ -240,7 +240,7 @@
         </div>
       </section>
 
-      <!-- TAB 4: NON-EXPIRING WARBONDS (8-PAGE PAGINATION) & VIP PRIME / QUARTERMASTER -->
+      <!-- TAB 4: NON-EXPIRING WARBONDS & VIP PRIME -->
       <section id="tab-warbonds" class="tab-pane">
         <div class="two-col-grid">
           <div class="panel">
@@ -269,7 +269,7 @@
         </div>
       </section>
 
-      <!-- TAB 5: DAILY CONTRACTS, 12 MYTHIC RELICS & MERIDIAN WAR MAP -->
+      <!-- TAB 5: CONTRACTS, RELICS & MERIDIAN WAR MAP -->
       <section id="tab-warmap" class="tab-pane">
         <div class="three-col-grid">
           <div class="panel">
@@ -304,24 +304,31 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- SCREEN 2: LIVE 60 FPS TACTICAL COMBAT VIEWPORT & v2.0 DIEGETIC HUD    -->
+  <!-- SCREEN 2: TRUE 3D THIRD-PERSON WEBGL VIEWPORT & MINIMAL CLEAN HUD     -->
   <!-- ===================================================================== -->
   <div id="combatScreen" class="screen">
     <div id="combatViewportFrame" class="combat-viewport-frame">
-      <canvas id="gameCanvas" width="1280" height="720"></canvas>
+      <canvas id="gameCanvas3D" width="1280" height="720"></canvas>
+      <canvas id="gameCanvas" class="hidden" width="1280" height="720"></canvas>
 
-      <!-- ZONE 1: TOP CENTER — AZIMUTH COMPASS, 3-PHASE CLOCK, ANOMALIES & OMEGA WAGER -->
+      <!-- CENTER 3D OVER-THE-SHOULDER CROSSHAIR -->
+      <div id="hudCrosshair3D" class="crosshair-3d" aria-hidden="true">
+        <span class="ch-tick top"></span>
+        <span class="ch-tick bottom"></span>
+        <span class="ch-tick left"></span>
+        <span class="ch-tick right"></span>
+        <span class="ch-dot"></span>
+      </div>
+
+      <!-- ZONE 1: TOP CENTER -- SLEEK SINGLE-LINE OBJECTIVE BAR -->
       <div class="hud-top-center mono">
-        <div class="hud-compass-ticks" id="hudCompassStrip">
-          <span>NW 315</span><span>N 000</span><span class="amber-text">NE 045 [VAULT]</span><span>E 090</span><span>SE 135</span>
-        </div>
         <div class="hud-phase-bar">
-          <span id="hudPhaseName" class="cyan-text">PHASE 1 // RECON &amp; INSERTION</span>
+          <span id="hudPhaseName" class="cyan-text">PHASE 1: BREACH THE FOUNDRY</span>
           <span id="hudPhaseClock" class="phase-clock-pill">02:00</span>
           <span id="hudThreatCounter" class="crimson-text">HOSTILES: 0</span>
         </div>
         <div id="hudAnomalyBanner" class="hud-anomaly-banner hidden">
-          ⚡ BLACK-SWAN ANOMALY: <strong id="hudAnomalyTitle">CONTRABAND DROP INBOUND</strong>
+          [!] ANOMALY: <strong id="hudAnomalyTitle">CONTRABAND DROP INBOUND</strong>
         </div>
         <div id="hudExtractionBanner" class="hud-extract-progress hidden">
           <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -331,7 +338,7 @@
           <div class="extract-track"><div id="hudExtractFill" class="extract-fill"></div></div>
         </div>
         <button type="button" id="hudOmegaWagerBtn" class="omega-wager-btn hidden">
-          ☠ [B] TRIGGER PROTOCOL OMEGA DOUBLE-OR-NOTHING WAGER (2.5x SCRAP/MEDALS + MYTHIC RELIC!)
+          [!] [B] PROTOCOL OMEGA DOUBLE-OR-NOTHING WAGER (2.5x SCRAP &amp; MEDALS)
         </button>
         <div id="hudBossBar" class="hud-boss-bar hidden">
           <div class="boss-title-row">
@@ -342,55 +349,60 @@
         </div>
       </div>
 
-      <!-- ZONE 2: TOP LEFT — AUTO-COLLAPSING GEMINI LIVE "A.E.G.I.S." OVERWATCH -->
-      <div class="hud-top-left" id="hudAegisPanel">
+      <!-- ZONE 2: TOP LEFT -- COLLAPSED A.E.G.I.S. OVERWATCH PILL -->
+      <div class="hud-top-left collapsed" id="hudAegisPanel">
         <div class="aegis-head mono">
-          <span class="cyan-text"><strong>A.E.G.I.S.</strong> // GEMINI LIVE OVERWATCH</span>
-          <span id="hudAegisMode" class="aegis-dot-badge">LIVE READY</span>
+          <span class="cyan-text"><strong>A.E.G.I.S.</strong> // OVERWATCH [T]</span>
+          <span id="hudAegisMode" class="aegis-dot-badge">ONLINE</span>
         </div>
         <div id="hudAegisCaptions" class="aegis-captions mono">
-          <div class="cap-row">[A.E.G.I.S.]: Orbital telemetry linked. Press [T] or click a command below.</div>
+          <div class="cap-row">[A.E.G.I.S.]: 3D telemetry linked. Press [T] for voice command.</div>
         </div>
         <div class="aegis-collapsible-chrome">
           <form id="aegisCommandForm" class="aegis-input-row mono" autocomplete="off">
-            <button type="button" id="btnVoicePtt" class="hud-mini-btn cyan" title="Push-to-Talk [T]">[T] MIC</button>
-            <input id="inpAegisText" type="text" placeholder="Voice/Text: 'orbital strike', 'scan threats', 'deploy mech'..." />
+            <button type="button" id="btnVoicePtt" class="hud-mini-btn cyan">[T] MIC</button>
+            <input id="inpAegisText" type="text" placeholder="orbital strike, scan threats, deploy mech..." />
             <button type="submit" class="hud-mini-btn amber">SEND</button>
           </form>
           <div class="aegis-quick-chips mono">
             <button type="button" class="chip-btn" data-cmd="Scan sector threats">SCAN</button>
             <button type="button" class="chip-btn" data-cmd="Request orbital strike on target">STRIKE</button>
-            <button type="button" class="chip-btn" data-cmd="Deploy Vanguard mech frame">MECH DROP</button>
+            <button type="button" class="chip-btn" data-cmd="Deploy Vanguard mech frame">MECH</button>
             <button type="button" class="chip-btn" data-cmd="Reroute squad shields">SHIELDS</button>
           </div>
         </div>
       </div>
 
-      <!-- ZONE 3: TOP RIGHT — MINIMAP & ACTIVE OBJECTIVES / LOOT BAG -->
+      <!-- ZONE 3: TOP RIGHT -- COMPACT RADAR MINIMAP & 1-LINE OBJECTIVE -->
       <div class="hud-top-right mono">
         <div class="minimap-row">
-          <canvas id="minimapCanvas" width="148" height="148" class="minimap-canvas"></canvas>
+          <canvas id="minimapCanvas" width="128" height="128" class="minimap-canvas"></canvas>
           <div class="objective-col">
             <div class="obj-stage-title" id="hudStageLabel">FOUNDRY TARTARUS</div>
             <div id="hudObjectivesList" class="obj-list"></div>
             <div class="loot-bag">
-              <span class="amber-text">ZPC: <strong id="hudLootZpc">0</strong></span>
-              <span>SS: <strong id="hudLootScrap">0</strong></span>
-              <span class="cyan-text">AC: <strong id="hudLootAc">0</strong></span>
+              <span class="amber-text">ZPC:<strong id="hudLootZpc">0</strong></span>
+              <span>SS:<strong id="hudLootScrap">0</strong></span>
+              <span class="cyan-text">AC:<strong id="hudLootAc">0</strong></span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- CENTER CONTEXTUAL PROMPTS (PURGE / CONTRABAND LOOT / RODEO / COMBO) -->
+      <!-- CENTER CONTEXTUAL PROMPTS -->
       <div id="hudCenterPrompts" class="hud-center-prompts mono">
-        <div id="hudPurgePrompt" class="purge-alert hidden">[R] ACTIVE COOLANT PURGE (90–99% WINDOW!)</div>
-        <div id="hudContrabandPrompt" class="contraband-prompt hidden">★ [G] STEAL / PICK UP VOLATILE CONTRABAND WEAPON!</div>
-        <div id="hudInteractPrompt" class="interact-prompt hidden">[F] RODEO BREACH ENEMY MECH HATCH!</div>
-        <div id="hudComboToast" class="combo-toast hidden">COMBO: PAINTED SKY (+65% CRIT!)</div>
+        <div id="hudPurgePrompt" class="purge-alert hidden">[R] ACTIVE COOLANT PURGE (90-99% WINDOW)</div>
+        <div id="hudContrabandPrompt" class="contraband-prompt hidden">[G] LOOT VOLATILE PROTOTYPE WEAPON</div>
+        <div id="hudInteractPrompt" class="interact-prompt hidden">[F] RODEO BREACH ENEMY MECH</div>
+        <div id="hudComboToast" class="combo-toast hidden">COMBO: PAINTED SKY (+65% CRIT)</div>
       </div>
 
-      <!-- ZONE 5: BOTTOM LEFT — 4-PLAYER SQUAD ORDERS & OPERATOR VITALS -->
+      <!-- BOTTOM-CENTER FADING 3D CONTROLS BANNER -->
+      <div id="hudControlsBanner" class="hud-controls-banner mono">
+        CLICK TO AIM 360 | WASD MOVE | LMB FIRE | RMB ZOOM | R PURGE | V MECH | ESC PAUSE
+      </div>
+
+      <!-- ZONE 5: BOTTOM LEFT -- CLEAN HP / ARMOR & COMPACT SQUAD STRIP -->
       <div class="hud-bottom-left hud-scalable mono">
         <div class="squad-orders-bar">
           <button type="button" class="order-btn active" data-order="FOLLOW">[1] FOLLOW</button>
@@ -403,10 +415,10 @@
         <div class="vitals-plate" id="hudPlayerPlate">
           <div class="vitals-top">
             <strong id="hudRoleTitle">[A1] COMMANDER</strong>
-            <span id="hudHpReadout">100 / 100 HP</span>
+            <span id="hudHpReadout">HP 100 | ARMOR 100</span>
           </div>
           <div class="armor-bar-row">
-            <span class="cyan-text" id="hudArmorLabel">ARMOR TIER 2</span>
+            <span class="cyan-text" id="hudArmorLabel">ARMOR T2</span>
             <div class="mini-track"><div id="hudArmorFill" class="mini-fill cyan" style="width:100%"></div></div>
           </div>
           <div class="hp-main-track"><div id="hudHpFill" class="hp-main-fill" style="width:100%"></div></div>
@@ -423,77 +435,75 @@
         </div>
       </div>
 
-      <!-- ZONE 6: BOTTOM RIGHT — VOLATILE PROTOTYPE BAR, WEAPONRY & MECH CALL-IN -->
+      <!-- ZONE 6: BOTTOM RIGHT -- CLEAN WEAPON / AMMO / HEAT & COMPACT BADGES -->
       <div class="hud-bottom-right hud-scalable mono">
         <button type="button" id="hudTempWeaponBar" class="temp-weapon-bar hidden">
           <div class="temp-wpn-top">
-            <span id="hudTempWpnName">★ XR-99 SINGULARITY</span>
-            <span id="hudTempWpnStats">14 SHOTS // 88s</span>
+            <span id="hudTempWpnName">[EXOTIC] XR-99 SINGULARITY</span>
+            <span id="hudTempWpnStats">14 SHOTS | 88s</span>
           </div>
           <div class="mini-track"><div id="hudTempBurnFill" class="mini-fill violet" style="width:100%"></div></div>
         </button>
 
         <button type="button" id="hudMechBanner" class="mech-callin-banner">
-          ⬡ T-WATTS: <span id="hudTWattsVal">0 / 600</span> // [V] DEPLOY VF-01 BULWARK
+          [V] T-WATTS: <span id="hudTWattsVal">0 / 600</span> | DEPLOY MECH
         </button>
 
         <div class="weapon-abilities-plate">
           <div class="ability-slots">
-            <button type="button" class="abil-box" id="btnAbilQ" title="Primary Tactical Gadget [Q]">
+            <button type="button" class="abil-box" id="btnAbilQ">
               <span class="abil-key">[Q]</span>
               <span class="abil-name" id="hudAbilQName">GADGET</span>
               <span class="abil-cd" id="hudAbilQCd">RDY</span>
             </button>
-            <button type="button" class="abil-box" id="btnAbilE" title="Secondary Tactical Ability [E] ([C] Cycle)">
+            <button type="button" class="abil-box" id="btnAbilE">
               <span class="abil-key">[E]</span>
               <span class="abil-name" id="hudAbilEName">SUPPORT</span>
               <span class="abil-cd" id="hudAbilECd">RDY</span>
             </button>
-            <button type="button" class="abil-box ult" id="btnAbilUlt" title="Signature Ultimate [X]">
+            <button type="button" class="abil-box ult" id="btnAbilUlt">
               <span class="abil-key">[X]</span>
-              <span class="abil-name" id="hudAbilUltName">ULTIMATE</span>
+              <span class="abil-name" id="hudAbilUltName">ULT</span>
               <span class="abil-cd" id="hudAbilUltCd">RDY</span>
             </button>
           </div>
 
           <div class="ballistics-box">
-            <div class="wpn-title" id="hudWeaponName">MK-IV VANGUARD</div>
-            <div class="wpn-ap cyan-text" id="hudWeaponAp">AP2 // HYBRID 25m</div>
+            <div class="wpn-title" id="hudWeaponName">ASSAULT RIFLE</div>
+            <div class="wpn-ap cyan-text" id="hudWeaponAp">AP2 | 0-25m HITSCAN</div>
             <div class="ammo-readout">
               <span id="hudAmmoMag" class="ammo-mag">30</span>
-              <span id="hudAmmoStatus" class="ammo-sub">/ INF</span>
+              <span id="hudAmmoStatus" class="ammo-sub">/ 30</span>
             </div>
           </div>
         </div>
 
         <div class="hud-micro-actions">
-          <span id="hudSubGadgetLabel" class="status-pill cyan">[C] MODE: STANDARD</span>
-          <button type="button" id="btnOpenWheel" class="hud-mini-btn">[TAB] FLICK WHEEL</button>
-          <button type="button" id="btnPauseMatch" class="hud-mini-btn">[ESC] SETTINGS</button>
+          <span id="hudSubGadgetLabel" class="status-pill cyan">[C] STANDARD</span>
+          <button type="button" id="btnOpenWheel" class="hud-mini-btn">[TAB] WHEEL</button>
+          <button type="button" id="btnPauseMatch" class="hud-mini-btn">[ESC] PAUSE</button>
         </div>
       </div>
 
-      <!-- [TAB] 0.18s FLICK-RELEASE OVERWATCH STRATAGEM RADIAL WHEEL -->
+      <!-- [TAB] FLICK-RELEASE OVERWATCH STRATAGEM RADIAL WHEEL -->
       <div id="stratagemWheel" class="radial-overlay hidden">
         <div class="radial-wheel mono">
-          <div class="radial-center" id="radialCenterHint">FLICK MOUSE<br/>&amp; RELEASE [TAB]</div>
-          <button type="button" class="radial-slice north" data-strat="ORBITAL_STRIKE">▲ ORBITAL RAIL STRIKE</button>
-          <button type="button" class="radial-slice east" data-strat="SCAN_THREATS">▶ LIDAR THREAT SCAN (+PAINT)</button>
-          <button type="button" class="radial-slice south" data-strat="DEPLOY_MECH">▼ DEPLOY VANGUARD FRAME</button>
-          <button type="button" class="radial-slice west" data-strat="REROUTE_SHIELDS">◀ SQUAD SHIELD OVERCHARGE</button>
+          <div class="radial-center" id="radialCenterHint">FLICK MOUSE<br/>RELEASE [TAB]</div>
+          <button type="button" class="radial-slice north" data-strat="ORBITAL_STRIKE">[N] ORBITAL RAIL STRIKE</button>
+          <button type="button" class="radial-slice east" data-strat="SCAN_THREATS">[E] LIDAR THREAT SCAN</button>
+          <button type="button" class="radial-slice south" data-strat="DEPLOY_MECH">[S] DEPLOY VANGUARD MECH</button>
+          <button type="button" class="radial-slice west" data-strat="REROUTE_SHIELDS">[W] SQUAD SHIELD BOOST</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- MODAL 1: PAUSE, ACCESSIBILITY SLIDERS & TACTICAL FIELD MANUAL         -->
-  <!-- ===================================================================== -->
+  <!-- MODAL 1: PAUSE & ACCESSIBILITY -->
   <div id="pauseModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="panel-header">
-        <h2>TACTICAL LINK &amp; ACCESSIBILITY</h2>
-        <span class="mono amber-text">IRONBOUND v2.0</span>
+        <h2>TACTICAL LINK PAUSED</h2>
+        <span class="mono amber-text">IRONBOUND v3.0 3D</span>
       </div>
 
       <div class="deploy-options mono" style="margin-top: 0.75rem;">
@@ -508,23 +518,20 @@
       </div>
 
       <div class="brief-kv mono" style="margin: 0.85rem 0;">
-        <div><span>MOVE &amp; AIM:</span> <strong>[WASD / L-Stick] + [Mouse / R-Stick + RT]</strong></div>
-        <div><span>COOLANT PURGE:</span> <strong>[R] at 90–99% Heat for Instant Vent + Buff</strong></div>
-        <div><span>VOLATILE CONTRABAND:</span> <strong>[G] Loot Dropped Enemy Prototype / Swap Exotic</strong></div>
-        <div><span>RODEO &amp; INTERACT:</span> <strong>[F] Rodeo Enemy Mech Hatch (1,100 True Dmg + Core Steal!)</strong></div>
-        <div><span>OMEGA WAGER:</span> <strong>[B] Phase 3 Double-or-Nothing Extraction (2.5x Haul!)</strong></div>
-        <div><span>SUB-GADGET &amp; WHEEL:</span> <strong>[C] Cycle Construct · [Hold &amp; Release TAB] Flick Wheel</strong></div>
+        <div><span>3D AIM &amp; MOVE:</span> <strong>CLICK FOR 360 LOOK | WASD MOVE | SHIFT SPRINT</strong></div>
+        <div><span>FIRE &amp; ADS ZOOM:</span> <strong>LMB FIRE | HOLD RMB OVER-THE-SHOULDER ZOOM</strong></div>
+        <div><span>COOLANT PURGE:</span> <strong>[R] at 90-99% Heat for Instant Vent + Overcharge</strong></div>
+        <div><span>CONTRABAND / RODEO:</span> <strong>[G] Loot Prototype | [F] Rodeo Enemy Mech</strong></div>
+        <div><span>MECH &amp; OMEGA WAGER:</span> <strong>[V] Call/Embark Mech | [B] Phase 3 2.5x Wager</strong></div>
       </div>
       <div class="modal-actions">
-        <button type="button" id="btnResumeMatch" class="cta-launch small">RESUME COMBAT</button>
-        <button type="button" id="btnAbortToHangar" class="util-btn danger">ABORT (BLACKBOX WIPE INSURANCE)</button>
+        <button type="button" id="btnResumeMatch" class="cta-launch small">RESUME 3D COMBAT</button>
+        <button type="button" id="btnAbortToHangar" class="util-btn danger">ABORT (BLACKBOX INSURANCE)</button>
       </div>
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- MODAL 2: POST-MATCH EXTRACTION / OMEGA WAGER / SIGNED RECEIPT DEBRIEF -->
-  <!-- ===================================================================== -->
+  <!-- MODAL 2: POST-MATCH DEBRIEF -->
   <div id="debriefModal" class="modal-backdrop hidden">
     <div class="modal-card wide">
       <div class="panel-header">

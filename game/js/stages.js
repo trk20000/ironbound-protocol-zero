@@ -1,5 +1,5 @@
 /**
- * IRONBOUND: PROTOCOL ZERO v2.0 — 12-Stage World Architecture, 2D LOS Fog-of-War & Dynamic Hazards
+ * IRONBOUND: PROTOCOL ZERO v2.0 -- 12-Stage World Architecture, 2D LOS Fog-of-War & Dynamic Hazards
  * - 12 Architecturally Distinct Playable Stages across 3 Acts (12 unique macro layout templates!)
  * - 4-Tier Server-Authoritative Destructible & Reinforced Cover Obstacles
  * - Circle-AABB Collision Resolution (with <2.6m Heavy Mech Vault Exclusion) & Slab Raycasting
@@ -39,7 +39,7 @@ const BASE_PALETTE = Object.assign({
  */
 export const STAGES = {
   // =========================================================================
-  // ACT I — SURFACE SHATTER
+  // ACT I -- SURFACE SHATTER
   // =========================================================================
   tartarus: {
     id: 'tartarus',
@@ -48,7 +48,7 @@ export const STAGES = {
     sectorCode: 'SECTOR 01',
     template: 'FOUNDRY_CRUCIBLE',
     name: 'Sector 01: Foundry Tartarus',
-    subtitle: 'Zero-Point Alloy Smelting Complex — Meridian Inner Girdle',
+    subtitle: 'Zero-Point Alloy Smelting Complex -- Meridian Inner Girdle',
     mode: 'PVPVE',
     width: 2400,
     height: 2400,
@@ -142,7 +142,7 @@ export const STAGES = {
   },
 
   // =========================================================================
-  // ACT II — HIGH-ORBIT KESSLER RING
+  // ACT II -- HIGH-ORBIT KESSLER RING
   // =========================================================================
   aegis: {
     id: 'aegis',
@@ -245,7 +245,7 @@ export const STAGES = {
   },
 
   // =========================================================================
-  // ACT III — DEEP-CORE & ENDGAME RAIDS
+  // ACT III -- DEEP-CORE & ENDGAME RAIDS
   // =========================================================================
   cryo_catacombs: {
     id: 'cryo_catacombs',
@@ -329,7 +329,7 @@ export const STAGES = {
     sectorCode: 'SECTOR 12 // RAID',
     template: 'ZEROCORE_RAID',
     name: 'Endgame Raid: The Zero Core',
-    subtitle: '4–8 Player Synchronized PvE Orbital Singularity Siege',
+    subtitle: '4-8 Player Synchronized PvE Orbital Singularity Siege',
     mode: 'RAID',
     width: 3000,
     height: 2400,
@@ -2612,7 +2612,7 @@ function buildZeroCoreRaidStage(world) {
   world.lanes = [
     { id: 'ENCOUNTER_1_KESSLER_GAUNTLET', name: 'Encounter 1: The Kessler Gauntlet (West Causeway)', bounds: { x: 60, y: 120, w: 940, h: H - 240 } },
     { id: 'ENCOUNTER_2_TWIN_CONDUITS', name: 'Encounter 2: Twin Conduit Synchronization (Mid Hull Split)', bounds: { x: 1000, y: 120, w: 960, h: H - 240 } },
-    { id: 'ENCOUNTER_3_SINGULARITY_CHAMBER', name: 'Encounter 3: Spherical Singularity Chamber — ARCHON-ZERO', bounds: { x: 1960, y: 120, w: 980, h: H - 240 } }
+    { id: 'ENCOUNTER_3_SINGULARITY_CHAMBER', name: 'Encounter 3: Spherical Singularity Chamber -- ARCHON-ZERO', bounds: { x: 1960, y: 120, w: 980, h: H - 240 } }
   ];
 
   const monolith1 = world.addWall({ id: 'zc_monolith_1', x: 360, y: 680, w: 90, h: 180, tier: 4, label: 'Orbital Shield Monolith 01' });
@@ -2758,7 +2758,7 @@ const TEMPLATE_BUILDERS = {
 };
 
 /**
- * Builds a complete playable WorldState instance for any of the 12 Launch/Act I–III Stages
+ * Builds a complete playable WorldState instance for any of the 12 Launch/Act I-III Stages
  */
 export function buildStage(stageId = 'tartarus') {
   const normalizedId = String(stageId || 'tartarus').toLowerCase();
