@@ -1,10 +1,52 @@
 // IRONBOUND: PROTOCOL ZERO — Vanguard Frames, Support Rigs, T-Watt Economy & Rodeo Counterplay
 // Implements Chapter 02 GDD Section 3.1–3.3 (Native ES Module for Browser & Node.js >=20)
 
+import * as Constants from './constants.js';
 import { PALETTE, SCALE, GAME_CONFIG, FRAMES, WEAPONS } from './constants.js';
 import { computeArmorDamage } from './ballistics.js';
+import { createLootableContrabandCrate, resolveTempWeaponSpec } from './entities.js';
 
 const PX_PER_M = Number(SCALE) || 10;
+
+const HANGAR_MODULE_EFFECTS = {
+  vortex_capacitor: { shieldArcMultiplier: 1.25, vortexDurationMultiplier: 1.25, vortexReturnMultiplier: 1.15, activeShieldMoveMultiplier: 0.88 },
+  mod_bulwark_vortex_capacitor: { shieldArcMultiplier: 1.25, vortexDurationMultiplier: 1.25, vortexReturnMultiplier: 1.15, activeShieldMoveMultiplier: 0.88 },
+  siege_mortar: { indirectMortarMode: true, reactorHeatMultiplier: 1.18 },
+  mod_bulwark_siege_mortar: { indirectMortarMode: true, reactorHeatMultiplier: 1.18 },
+  reactive_skirt: { armorBonusMultiplier: 1.2, legStaggerMultiplier: 0.65, moveSpeedMultiplier: 0.9 },
+  myomer_skirts: { armorBonusMultiplier: 1.2, legStaggerMultiplier: 0.65, moveSpeedMultiplier: 0.9 },
+  mod_bulwark_myomer_skirts: { armorBonusMultiplier: 1.2, legStaggerMultiplier: 0.65, moveSpeedMultiplier: 0.9 },
+  ecm_stealth: { radarSignatureMultiplier: 0.5, shieldCapacityMultiplier: 0.75 },
+  mod_strider_ecm_stealth: { radarSignatureMultiplier: 0.5, shieldCapacityMultiplier: 0.75 },
+  high_g_jets: { dashDistanceMultiplier: 1.28, jumpCooldownMultiplier: 0.8, dashHeatMultiplier: 1.22 },
+  mod_strider_high_g_jets: { dashDistanceMultiplier: 1.28, jumpCooldownMultiplier: 0.8, dashHeatMultiplier: 1.22 },
+  nightjar_uplink: { laserPaintAutoLock: true, secondaryCooldownMultiplier: 1.16 },
+  mod_strider_nightjar_uplink: { laserPaintAutoLock: true, secondaryCooldownMultiplier: 1.16 },
+  trophy_dome: { bonusTrophyCharges: 2, moveSpeedMultiplier: 0.9 },
+  mod_anvil_trophy_dome: { bonusTrophyCharges: 2, moveSpeedMultiplier: 0.9 },
+  weld_crane: { auraMechRepairPerSec: 65, turretCoolingMultiplier: 0.85 },
+  mod_anvil_weld_crane: { auraMechRepairPerSec: 65, turretCoolingMultiplier: 0.85 },
+  blackbox_relay: { rebootChannelMultiplier: 0.75, emSignatureMultiplier: 1.25 },
+  mod_anvil_blackbox_relay: { rebootChannelMultiplier: 0.75, emSignatureMultiplier: 1.25 },
+  thermite_plow: { wallBreachBonus: 0.35, turnRateMultiplier: 0.85 },
+  mod_goliath_thermite_plow: { wallBreachBonus: 0.35, turnRateMultiplier: 0.85 },
+  armored_cradle: { armorBonusMultiplier: 1.25, zpcSplashShield: true, loadedSpeedMultiplier: 0.88 },
+  mod_goliath_armored_cradle: { armorBonusMultiplier: 1.25, zpcSplashShield: true, loadedSpeedMultiplier: 0.88 },
+  hive_telemetry: { scanConeMultiplier: 1.3, batteryDurationMultiplier: 0.85 },
+  mod_goliath_hive_telemetry: { scanConeMultiplier: 1.3, batteryDurationMultiplier: 0.85 }
+};
+
+function normalizeHangarModulesInput(rawModules, frameType) {
+  if (!rawModules) return [];
+  if (Array.isArray(rawModules)) return rawModules;
+  if (typeof rawModules === 'object') {
+    const forFrame = rawModules[frameType] || rawModules[String(frameType).toLowerCase()];
+    if (Array.isArray(forFrame)) return forFrame;
+    if (typeof forFrame === 'object' && forFrame !== null) return Object.values(forFrame).filter(Boolean);
+    return Object.values(rawModules).flat().filter(Boolean);
+  }
+  return [];
+}
 
 export const FRAME_SPECS = {
   BULWARK: {
@@ -322,10 +364,36 @@ export class VanguardFrame {
     this.dashLockoutTimer = 0;
     this.dropVisualTimer = cfg.dropVisualTimer !== undefined ? Number(cfg.dropVisualTimer) : 1.2;
 
-    // Enemy Infantry Rodeo Hatch Counterplay
+    // Enemy Infantry Rodeo Hatch Counterplay & Cyber-Hijack State
     this.rodeoAttackerId = null;
     this.rodeoProgress = 0;
     this.rodeoDuration = 2.2;
+    this.rodeoCooldown = 0;
+    this.originalTeam = this.team;
+    this.hijackedTeam = null;
+    this.hijackTimer = 0;
+
+    // v2.0 Crafted Hangar Modules Stat Ingestion
+    this.equippedHangarModules = [];
+    this.hangarModifiers = {
+      shieldArcMultiplier: 1.0,
+      vortexDurationMultiplier: 1.0,
+      vortexReturnMultiplier: 1.0,
+      activeShieldMoveMultiplier: 1.0,
+      legStaggerMultiplier: 1.0,
+      moveSpeedMultiplier: 1.0,
+      dashDistanceMultiplier: 1.0,
+      jumpCooldownMultiplier: 1.0,
+      auraMechRepairPerSec: 0,
+      bonusTrophyCharges: 0,
+      wallBreachBonus: 0,
+      scanConeMultiplier: 1.0,
+      rebootChannelMultiplier: 1.0
+    };
+    const rawMods = cfg.hangarModules ?? cfg.equippedHangarModules ?? null;
+    if (rawMods) {
+      this.applyHangarModules(rawMods);
+    }
 
     this.alive = true;
     this.statusEffects = {
@@ -348,6 +416,86 @@ export class VanguardFrame {
 
   get blackboxRebootRelayActive() {
     return this.alive && this.frameType === 'ANVIL' && this.siegeAnchored;
+  }
+
+  applyHangarModules(rawModules) {
+    const list = normalizeHangarModulesInput(rawModules, this.frameType);
+    for (const item of list) {
+      const modId = typeof item === 'string' ? item : item?.id;
+      if (!modId) continue;
+      if (!this.equippedHangarModules.includes(modId)) {
+        this.equippedHangarModules.push(modId);
+      }
+      const effect = {
+        ...(HANGAR_MODULE_EFFECTS[modId] || {}),
+        ...(typeof item === 'object' && item?.modifiers ? item.modifiers : {})
+      };
+      if (effect.armorBonusMultiplier) {
+        this.maxArmorHp = Math.round(this.maxArmorHp * effect.armorBonusMultiplier);
+        this.armorHp = this.maxArmorHp;
+      }
+      if (effect.shieldCapacityMultiplier && this.maxShieldHp > 0) {
+        this.maxShieldHp = Math.round(this.maxShieldHp * effect.shieldCapacityMultiplier);
+        this.shieldHp = Math.min(this.shieldHp, this.maxShieldHp);
+      }
+      if (effect.moveSpeedMultiplier) {
+        this.walkSpeedPx *= effect.moveSpeedMultiplier;
+        this.hangarModifiers.moveSpeedMultiplier *= effect.moveSpeedMultiplier;
+      }
+      if (effect.dashDistanceMultiplier) {
+        this.dashSpeedPx *= effect.dashDistanceMultiplier;
+        this.hangarModifiers.dashDistanceMultiplier *= effect.dashDistanceMultiplier;
+      }
+      if (effect.jumpCooldownMultiplier) {
+        this.hangarModifiers.jumpCooldownMultiplier *= effect.jumpCooldownMultiplier;
+      }
+      if (effect.vortexDurationMultiplier) {
+        this.hangarModifiers.vortexDurationMultiplier *= effect.vortexDurationMultiplier;
+      }
+      if (effect.vortexReturnMultiplier) {
+        this.hangarModifiers.vortexReturnMultiplier *= effect.vortexReturnMultiplier;
+      }
+      if (effect.shieldArcMultiplier) {
+        this.hangarModifiers.shieldArcMultiplier *= effect.shieldArcMultiplier;
+      }
+      if (effect.activeShieldMoveMultiplier) {
+        this.hangarModifiers.activeShieldMoveMultiplier *= effect.activeShieldMoveMultiplier;
+      }
+      if (effect.legStaggerMultiplier) {
+        this.hangarModifiers.legStaggerMultiplier *= effect.legStaggerMultiplier;
+      }
+      if (effect.auraMechRepairPerSec) {
+        this.hangarModifiers.auraMechRepairPerSec += effect.auraMechRepairPerSec;
+      }
+      if (effect.bonusTrophyCharges) {
+        this.hangarModifiers.bonusTrophyCharges += effect.bonusTrophyCharges;
+        this.trophyCharges = (this.trophyCharges || 0) + effect.bonusTrophyCharges;
+      }
+      if (effect.wallBreachBonus) {
+        this.hangarModifiers.wallBreachBonus += effect.wallBreachBonus;
+      }
+      if (effect.scanConeMultiplier) {
+        this.hangarModifiers.scanConeMultiplier *= effect.scanConeMultiplier;
+      }
+      if (effect.batteryDurationMultiplier) {
+        this.maxReactorSec = Math.round(this.maxReactorSec * effect.batteryDurationMultiplier);
+        this.reactorSec = Math.min(this.reactorSec, this.maxReactorSec);
+      }
+      if (effect.indirectMortarMode) {
+        this.primaryWeapon.isExplosive = true;
+        this.primaryWeapon.splashRadiusPx = 65;
+      }
+    }
+    return this.hangarModifiers;
+  }
+
+  hijack(newTeam, durationSec = 35.0) {
+    if (!this.alive || !newTeam) return false;
+    this.originalTeam = this.originalTeam || this.team;
+    this.hijackedTeam = newTeam;
+    this.team = newTeam;
+    this.hijackTimer = durationSec;
+    return true;
   }
 
   get fobActive() {
@@ -507,7 +655,7 @@ export class VanguardFrame {
       }
       if (this.secondaryCooldown > 0) return { used: false, reason: 'COOLDOWN' };
       this.vortexShieldActive = true;
-      this.vortexShieldTimer = 4.5;
+      this.vortexShieldTimer = 4.5 * (this.hangarModifiers?.vortexDurationMultiplier || 1.0);
       this.vortexAbsorbedDamage = 0;
       this.secondaryCooldown = 12.0;
       return { used: true, ability: 'MAGNETIC_VORTEX_SHIELD' };
@@ -520,12 +668,12 @@ export class VanguardFrame {
         ? Math.atan2(targetY - this.y, targetX - this.x)
         : this.angle;
       const nacellesBroken = this.parts.jumpNacelles?.broken;
-      const leapDist = (nacellesBroken ? 8.8 : 22.0) * PX_PER_M;
+      const leapDist = (nacellesBroken ? 8.8 : 22.0) * (this.hangarModifiers?.dashDistanceMultiplier || 1.0) * PX_PER_M;
       this.angle = jumpAngle;
       this.x += Math.cos(jumpAngle) * leapDist;
       this.y += Math.sin(jumpAngle) * leapDist;
       this.jumpJetTimer = 0.45;
-      this.jumpJetCooldown = 8.0;
+      this.jumpJetCooldown = 8.0 * (this.hangarModifiers?.jumpCooldownMultiplier || 1.0);
       this.reactorSec = Math.max(0, this.reactorSec - 2.5);
 
       // 65m Horizon Pulse reveal
@@ -618,7 +766,7 @@ export class VanguardFrame {
 
   // Enemy Infantry Rodeo Hatch Counterplay (GDD Section 3.1: 2.2s channel -> 1,100 True Damage + 100% Heat Stall!)
   canRodeo(infantryOperator) {
-    if (!this.alive || this.autonomous || !infantryOperator || !infantryOperator.alive || infantryOperator.downed) {
+    if (!this.alive || this.autonomous || this.rodeoCooldown > 0 || !infantryOperator || !infantryOperator.alive || infantryOperator.downed) {
       return false;
     }
     if (infantryOperator.team === this.team || infantryOperator.inMechId) {
@@ -642,10 +790,10 @@ export class VanguardFrame {
     return true;
   }
 
-  executeRodeoBreach(infantryOperator = null, events = null) {
-    if (!this.alive) return { breached: false, damage: 0 };
+  executeRodeoBreach(infantryOperator = null, events = null, world = null) {
+    if (!this.alive) return { breached: false, damage: 0, contrabandCrate: null };
     if (infantryOperator && infantryOperator.team === this.team) {
-      return { breached: false, damage: 0 };
+      return { breached: false, damage: 0, contrabandCrate: null };
     }
     const trueDamage = 1100;
     this.hp = Math.max(0, this.hp - trueDamage);
@@ -655,6 +803,35 @@ export class VanguardFrame {
     this.statusEffects.actuatorLockTimer = Math.max(this.statusEffects.actuatorLockTimer, 2.5);
     this.rodeoAttackerId = null;
     this.rodeoProgress = 0;
+    this.rodeoCooldown = 10.0;
+
+    // v2.0 Critical Rodeo Core-Steal: Ejects a Volatile TEMP_WEAPONS Contraband Core Crate!
+    const tempWeaponKeys = Object.keys(Constants.TEMP_WEAPONS || {
+      XR99_SINGULARITY: 1,
+      M404_HELLBORE: 1,
+      ARC7_TEMPEST: 1,
+      V12_WIDOWMAKER: 1,
+      KV0_CHRONOSHEAR: 1,
+      OMEGA1_GODHAMMER: 1
+    });
+    const pickedKey = tempWeaponKeys[Math.floor(Math.random() * tempWeaponKeys.length)];
+    const spec = resolveTempWeaponSpec(pickedKey);
+    const contrabandCrate = createLootableContrabandCrate({
+      x: this.x + 24,
+      y: this.y - 18,
+      weaponSpec: spec,
+      droppedBy: this.id,
+      droppedByTeam: this.team
+    });
+
+    if (world) {
+      if (typeof world.spawnContrabandCrate === 'function') {
+        world.spawnContrabandCrate(contrabandCrate);
+      } else {
+        if (!Array.isArray(world.lootCrates)) world.lootCrates = [];
+        world.lootCrates.push(contrabandCrate);
+      }
+    }
 
     if (this.hp <= 0) {
       this._handleDestruction();
@@ -664,10 +841,11 @@ export class VanguardFrame {
         type: 'RODEO_HATCH_BREACH',
         mechId: this.id,
         attackerId: infantryOperator?.id || null,
-        damage: trueDamage
+        damage: trueDamage,
+        contrabandCrate
       });
     }
-    return { breached: true, damage: trueDamage, overheated: true, destroyed: !this.alive };
+    return { breached: true, damage: trueDamage, overheated: true, destroyed: !this.alive, contrabandCrate };
   }
 
   applyMovement(moveX, moveY, dashing, dt, world = null) {
@@ -705,6 +883,10 @@ export class VanguardFrame {
       } else if (this.frameType === 'STRIDER' && this.jumpJetCooldown <= 0) {
         speedPx = this.dashSpeedPx * 0.7;
       }
+    }
+
+    if (this.vortexShieldActive && this.hangarModifiers?.activeShieldMoveMultiplier) {
+      speedPx *= this.hangarModifiers.activeShieldMoveMultiplier;
     }
 
     // Functional Part Break Penalties (GDD Section 1.3 & 3.3)
@@ -862,6 +1044,15 @@ export class VanguardFrame {
     if (this.kneelStaggerTimer > 0) this.kneelStaggerTimer = Math.max(0, this.kneelStaggerTimer - dt);
     if (this.dashLockoutTimer > 0) this.dashLockoutTimer = Math.max(0, this.dashLockoutTimer - dt);
     if (this.overclockTimer > 0) this.overclockTimer = Math.max(0, this.overclockTimer - dt);
+    if (this.rodeoCooldown > 0) this.rodeoCooldown = Math.max(0, this.rodeoCooldown - dt);
+    if (this.hijackTimer > 0) {
+      this.hijackTimer -= dt;
+      if (this.hijackTimer <= 0) {
+        this.hijackTimer = 0;
+        this.hijackedTeam = null;
+        this.team = this.originalTeam || 'SWARM';
+      }
+    }
 
     // Reactor Fuel Lifecycle (0.4x stationary idle drain, 1.0x active combat drain)
     const isMoving = Math.hypot(this.vx, this.vy) > 1;
@@ -1174,7 +1365,7 @@ export class VanguardFrame {
     if (part.hp <= 0) {
       part.broken = true;
       if (partKey === 'leftKnee' || partKey === 'rightKnee') {
-        this.kneelStaggerTimer = 1.4; // 1.4s kneel stagger
+        this.kneelStaggerTimer = 1.4 * (this.hangarModifiers?.legStaggerMultiplier || 1.0); // 1.4s kneel stagger
         this.dashLockoutTimer = 8.0; // 8.0s thruster-dash lockout
       } else if (partKey === 'jumpNacelles') {
         this.hp = Math.max(1, this.hp - 300); // Volatile plasma rupture
@@ -1285,6 +1476,7 @@ export class MechSystem {
       angle: options.angle || 0,
       loadout: options.loadout,
       payloadMode: options.payloadMode,
+      hangarModules: options.hangarModules ?? options.equippedHangarModules ?? null,
       dropVisualTimer: options.dropDelaySec ?? 1.5
     });
 
@@ -1299,6 +1491,62 @@ export class MechSystem {
 
   getActiveFrames(team = null) {
     return this.frames.filter((f) => f && f.alive && (!team || f.team === team));
+  }
+
+  tryPlayerRodeoOrHijack(operator, enemyMechs = null, events = null, world = null) {
+    if (!operator || !operator.alive || operator.downed || operator.inMechId) {
+      return { success: false, reason: 'OPERATOR_UNAVAILABLE' };
+    }
+    const candidates = Array.isArray(enemyMechs)
+      ? enemyMechs.filter((m) => m && m.alive && m.team !== operator.team)
+      : this.frames.filter((m) => m && m.alive && m.team !== operator.team);
+
+    let nearest = null;
+    let bestD2 = Infinity;
+    for (const mech of candidates) {
+      if (!mech.autonomous && mech.rodeoCooldown > 0) continue;
+      const reach = (mech.radius || 26) + (operator.radius || 12) + 42;
+      const d2 = distSq(operator.x, operator.y, mech.x, mech.y);
+      if (d2 <= reach * reach && d2 < bestD2) {
+        bestD2 = d2;
+        nearest = mech;
+      }
+    }
+
+    if (!nearest) {
+      return { success: false, reason: 'NO_ENEMY_MECH_IN_RANGE' };
+    }
+
+    // Autonomous Goliath Cyber-Hijack (Recon Cyber-Deck or EMP-glitched crawler)
+    if (nearest.frameType === 'GOLIATH' || nearest.autonomous) {
+      nearest.hijack(operator.team, 35.0);
+      if (Array.isArray(events)) {
+        events.push({
+          type: 'GOLIATH_CYBER_HIJACKED',
+          mechId: nearest.id,
+          operatorId: operator.id,
+          hijackedTeam: operator.team
+        });
+      }
+      return {
+        success: true,
+        action: 'CYBER_HIJACK',
+        mech: nearest,
+        hijackedTeam: operator.team
+      };
+    }
+
+    // Player Enemy-Mech Rodeo Hatch Breach & Contraband Core-Steal!
+    nearest.startRodeo(operator);
+    const breach = nearest.executeRodeoBreach(operator, events, world);
+    return {
+      success: Boolean(breach.breached),
+      action: 'RODEO_CORE_STEAL',
+      mech: nearest,
+      damage: breach.damage,
+      destroyed: breach.destroyed,
+      contrabandCrate: breach.contrabandCrate
+    };
   }
 
   update(dt, world = null, operators = [], enemies = [], ballistics = null, callbacks = {}) {
@@ -1325,6 +1573,18 @@ export class MechSystem {
       if (frame.alive) {
         const hostiles = allCombatants.filter((u) => u && u.alive && u.team !== frame.team);
         frame.update(dt, world, operators, hostiles, ballistics, callbacks);
+
+        // Anvil Dorsal Remote-Weld Crane Hangar Module: repairs adjacent friendly mechs within 10m!
+        if (frame.hangarModifiers?.auraMechRepairPerSec > 0) {
+          const craneR2 = (10 * PX_PER_M) ** 2;
+          for (const allyFrame of this.frames) {
+            if (allyFrame && allyFrame.alive && allyFrame.id !== frame.id && allyFrame.team === frame.team) {
+              if (distSq(frame.x, frame.y, allyFrame.x, allyFrame.y) <= craneR2) {
+                allyFrame.hp = Math.min(allyFrame.maxHp, allyFrame.hp + frame.hangarModifiers.auraMechRepairPerSec * dt);
+              }
+            }
+          }
+        }
 
         // Cryo-Vault Helios 45-ton Bulwark Breakable Ice Basin Physics (GDD Section 4.2 Stage 3)
         if (frame.frameType === 'BULWARK' && world && Array.isArray(world.hazards)) {

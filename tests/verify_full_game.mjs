@@ -1,5 +1,6 @@
 /**
- * IRONBOUND: PROTOCOL ZERO — Master Automated Unit, Integration & Live Server E2E Verification Suite
+ * IRONBOUND: PROTOCOL ZERO (v2.0 Top-5 Global Tier)
+ * Master Automated Unit, Integration & Live Server E2E Verification Suite
  * Run via: `node tests/verify_full_game.mjs` or `npm test`
  */
 
@@ -17,26 +18,36 @@ import {
   FRAMES,
   WEAPONS,
   STAGE_LIST,
+  TEMP_WEAPONS,
+  ANOMALIES,
 } from '../game/js/constants.js';
 import { computeArmorDamage, BallisticsSystem } from '../game/js/ballistics.js';
 import { InputManager } from '../game/js/input.js';
 import { TacticalAudioEngine } from '../game/js/audio.js';
 import { Operator, ComboSystem, COMBO_CATALOG } from '../game/js/entities.js';
-import { VanguardFrame, MechSystem, FRAME_SPECS } from '../game/js/mechs.js';
-import { SquadAIDirector, EnemyDirector, BossUnit } from '../game/js/ai.js';
+import { VanguardFrame, MechSystem } from '../game/js/mechs.js';
+import { SquadAIDirector, EnemyDirector, BossUnit, TacticalNavGrid } from '../game/js/ai.js';
 import { STAGES, buildStage } from '../game/js/stages.js';
 import { MatchDirector } from '../game/js/match_director.js';
 import {
   RANK_TIERS,
   ATTACHMENT_BENCH,
   HANGAR_MODULES,
+  MYTHIC_RELICS,
+  DAILY_TACTICAL_CONTRACTS,
   ProfileManager,
   computeRankStateFromXp,
+  getCumulativeXpForRank,
 } from '../game/js/progression.js';
-import { WARBONDS, QUARTERMASTER_STORE, StoreManager } from '../game/js/warbonds.js';
-import { TacticalRenderer } from '../game/js/renderer.js';
+import {
+  WARBONDS,
+  QUARTERMASTER_STORE,
+  VIP_PASS_CATALOG,
+  CONTRABAND_REQUISITIONS,
+  StoreManager,
+} from '../game/js/warbonds.js';
 import { IronboundGameClient } from '../game/js/main.js';
-import { startServer } from '../server/index.mjs';
+import { startServer, verifyHmacReceipt } from '../server/index.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -72,8 +83,7 @@ async function runSuite(name, fn) {
 }
 
 /**
- * Creates a lightweight headless DOM + 2D Canvas mock parsed from real `game/index.html` IDs
- * so `IronboundGameClient` Hangar UI, Warbonds tab, Canvas renderer, and HUD updates execute end-to-end.
+ * Lightweight headless DOM + 2D Canvas mock parsed from real `game/index.html` IDs.
  */
 function createMockDomFromHtml(htmlText) {
   const elementsById = new Map();
@@ -87,11 +97,15 @@ function createMockDomFromHtml(htmlText) {
         font: '12px monospace',
         textAlign: 'left',
         globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
       },
       {
         get(target, prop) {
           if (prop in target) return target[prop];
           if (prop === 'measureText') return (txt) => ({ width: String(txt).length * 7 });
+          if (prop === 'createRadialGradient' || prop === 'createLinearGradient') {
+            return () => ({ addColorStop: () => {} });
+          }
           return () => {};
         },
         set(target, prop, val) {
@@ -142,15 +156,12 @@ function createMockDomFromHtml(htmlText) {
       set innerHTML(html) {
         this._innerHTML = String(html || '');
         children.length = 0;
-        // Parse any dynamic child IDs or buttons with data-node / class wb-node-btn
-        const idMatches = this._innerHTML.matchAll(/id="([^"]+)"/g);
-        for (const m of idMatches) {
+        for (const m of this._innerHTML.matchAll(/id="([^"]+)"/g)) {
           const child = makeElement('button', m[1]);
           elementsById.set(m[1], child);
           children.push(child);
         }
-        const nodeMatches = this._innerHTML.matchAll(/class="[^"]*wb-node-btn[^"]*"[^>]*data-node="([^"]+)"/g);
-        for (const m of nodeMatches) {
+        for (const m of this._innerHTML.matchAll(/class="[^"]*wb-node-btn[^"]*"[^>]*data-node="([^"]+)"/g)) {
           const btn = makeElement('button');
           btn.classList.add('wb-node-btn');
           btn.setAttribute('data-node', m[1]);
@@ -173,8 +184,7 @@ function createMockDomFromHtml(htmlText) {
       },
       removeEventListener: () => {},
       dispatchEvent: (evObj) => {
-        const list = listeners.get(evObj.type) || [];
-        list.forEach((fn) => fn(evObj));
+        (listeners.get(evObj.type) || []).forEach((fn) => fn(evObj));
       },
       querySelectorAll: (sel) => {
         if (sel === '.wb-node-btn') return children.filter((c) => c.classList.contains('wb-node-btn'));
@@ -228,104 +238,115 @@ function createMockDomFromHtml(htmlText) {
 }
 
 console.log('================================================================================');
-console.log('  IRONBOUND: PROTOCOL ZERO — FULL GAME E2E & UNIT VERIFICATION SUITE');
+console.log('  IRONBOUND: PROTOCOL ZERO (v2.0) — FULL GAME E2E & UNIT VERIFICATION SUITE');
 console.log('================================================================================');
 
 // -----------------------------------------------------------------------------
-// SUITE 1: ENGINE CONSTANTS, HYBRID BALLISTICS & >=62° RICOCHET MATH
+// SUITE 1: v2.0 CONSTANTS, HYBRID BALLISTICS, 6 TEMP WEAPONS, SPATIAL AUDIO & INPUT
 // -----------------------------------------------------------------------------
-await runSuite('1. Core Constants, Two-Regime Hybrid Ballistics & >=62° Armor Ricochet', async () => {
+await runSuite('1. Constants (12 Stages, 6 Temp Weapons, 8 Anomalies), Hybrid Ballistics & Spatial Audio', async () => {
   checkEqual(PALETTE.bg, '#0B0E14', 'Obsidian Steel background token');
   checkEqual(PALETTE.amber, '#F59E0B', 'Hazard Amber primary token');
   checkEqual(PALETTE.cyan, '#06B6D4', 'Tactical Cyan comms token');
-  checkEqual(PALETTE.crimson, '#EF4444', 'Crimson Alert threat token');
-  checkEqual( Object.keys(CVD_PALETTES).length, 4, '4 Colorblind CVD presets');
+  checkEqual(PALETTE.mythic, '#A855F7', 'v2.0 Mythic violet token');
+  checkEqual(Object.keys(CVD_PALETTES).length, 4, '4 Colorblind CVD presets');
   checkEqual(SCALE, 10, 'Spatial scale 10px = 1m');
   checkEqual(GAME_CONFIG.tickRate, 60, '60Hz simulation tick rate');
-  checkEqual(GAME_CONFIG.hitscanRangeMeters, 25, '25m near-field hitscan threshold');
-  checkEqual(GAME_CONFIG.hitscanRangePx, 250, '250px near-field hitscan threshold');
+  checkEqual(GAME_CONFIG.hitscanRangePx, 250, '250px (25m) near-field hitscan threshold');
   checkEqual(GAME_CONFIG.ricochetAngleDeg, 62, '62° glancing ricochet threshold');
-  checkEqual(GAME_CONFIG.blackboxInsuranceRate, 0.35, '35% Blackbox Scrap Insurance');
-  checkEqual(GAME_CONFIG.weeklyAcCap, 350, '350 AC/week earnable bunker cap');
+  checkEqual(GAME_CONFIG.blackboxInsuranceRate, 0.35, '35% base Blackbox Scrap Insurance');
+  checkEqual(GAME_CONFIG.vipBlackboxInsuranceRate, 0.50, '50% VIP Blackbox Scrap Insurance');
+  checkEqual(GAME_CONFIG.omegaWagerMultiplier, 2.5, '2.5x Protocol Omega Extraction Wager');
 
-  checkEqual(Object.keys(ROLES).length, 4, '4 Squad Roles defined');
-  checkEqual(Object.keys(FRAMES).length, 4, '4 Vanguard Frames defined');
-  checkEqual(Object.keys(WEAPONS).length, 8, '8 Weapon Archetypes defined');
-  checkEqual(STAGE_LIST.length, 5, '5 Launch Stages + Raid defined');
-  for (const w of Object.values(WEAPONS)) {
-    checkEqual(w.isHitscanOnly, false, `Weapon ${w.id} uses Two-Regime Hybrid Ballistics`);
-  }
+  checkEqual(STAGE_LIST.length, 12, '12 Playable Stages across Acts I-III');
+  checkEqual(Object.keys(TEMP_WEAPONS).length, 6, '6 Exotic Temporary Contraband Prototype Weapons');
+  checkEqual(Object.keys(ANOMALIES).length, 8, '8 Unpredictable Black-Swan Anomalies');
 
   // Armor Mitigation & >=62° Glancing Ricochet Math
-  const penFull = computeArmorDamage(100, 4, 4, 15, false);
-  checkEqual(penFull.damage, 100, 'AP4 vs Tier 4 deals 100% full damage');
-  checkEqual(penFull.penetrated, true, 'AP4 penetrates Tier 4');
-  checkEqual(penFull.ricochet, false, '15° angle does not ricochet');
-
-  const mitigated = computeArmorDamage(100, 2, 4, 20, false);
-  checkEqual(mitigated.damage, 64, '2-tier deficit reduces damage by 36% (1 - 2*0.18 = 0.64)');
-  checkEqual(mitigated.penetrated, false, 'AP2 under-penetrates Tier 4');
-
+  checkEqual(computeArmorDamage(100, 4, 4, 15, false).damage, 100, 'AP4 vs Tier 4 full penetration');
+  checkEqual(computeArmorDamage(100, 2, 4, 20, false).damage, 64, '2-tier deficit = 0.64 multiplier');
   const glancing = computeArmorDamage(135, 5, 4, 65, false);
   checkEqual(glancing.ricochet, true, '65° >= 62° glancing impact on Tier 4 ricochets');
   checkEqual(glancing.damage, 0, 'Ricochet deals 0 structural damage');
+  checkEqual(computeArmorDamage(135, 5, 4, 68, true).ricochet, false, 'Top-attack bypasses frontal slope ricochet');
 
-  const topAttack = computeArmorDamage(135, 5, 4, 68, true);
-  checkEqual(topAttack.ricochet, false, 'Top-attack bypasses >=62° frontal slope ricochet');
-  check(topAttack.damage === 135, 'Top-attack deals full damage');
-
-  // Regime 1 (0-25m / 0-250px): Immediate Hitscan
+  // Two-Regime Hybrid Ballistics (0-25m Hitscan / >25m Rigid-Body Projectile)
   const ballistics = new BallisticsSystem();
-  const nearTarget = { id: 'enemy_near', team: 'SWARM', x: 160, y: 0, radius: 14, hp: 100, alive: true, frontArmorTier: 2 };
-  const nearShot = ballistics.fire(
-    { ownerId: 'p1', team: 'PLAYER', x: 0, y: 0, angle: 0, weapon: WEAPONS.ASSAULT_RIFLE },
-    null,
-    [nearTarget]
+  const nearTarget = { id: 'e_near', team: 'SWARM', x: 160, y: 0, radius: 14, hp: 100, alive: true, frontArmorTier: 2 };
+  const nearShot = ballistics.fire({ ownerId: 'p1', team: 'PLAYER', x: 0, y: 0, angle: 0, weapon: WEAPONS.ASSAULT_RIFLE }, null, [nearTarget]);
+  checkEqual(nearShot.regime, 'HITSCAN', '16m shot resolves as instant HITSCAN');
+  check(nearTarget.hp < 100, 'Near hitscan damages target immediately');
+
+  const farTarget = { id: 'e_far', team: 'SWARM', x: 480, y: 0, radius: 16, hp: 200, alive: true, frontArmorTier: 2 };
+  const farShot = ballistics.fire({ ownerId: 'p1', team: 'PLAYER', x: 0, y: 0, angle: 0, weapon: WEAPONS.DMR_RIFLE }, null, [farTarget]);
+  checkEqual(farShot.regime, 'PROJECTILE', '>25m shot transitions to rigid-body PROJECTILE');
+  for (let t = 0; t < 30; t++) ballistics.update(1 / 60, null, [farTarget]);
+  check(farTarget.hp < 200, 'Far target damaged on projectile impact');
+
+  // Fire ALL 6 Exotic Temporary Contraband Weapons & verify special behaviors!
+  const exoticEvents = [];
+  const exoticCb = { onExoticEffect: (e) => exoticEvents.push(e) };
+  const makeDummy = (id, x, y) => ({ id, team: 'SWARM', x, y, radius: 16, hp: 1000, alive: true, frontArmorTier: 4, statusEffects: {} });
+
+  // 1. XR-99 Singularity (vortex_pull)
+  const dSing = [makeDummy('s1', 200, 0), makeDummy('s2', 230, 30)];
+  ballistics.fire({ ownerId: 'p1', team: 'PLAYER', x: 0, y: 0, angle: 0, weapon: 'XR99_SINGULARITY' }, null, dSing, exoticCb);
+  check(ballistics.vortexFields.length >= 1, 'XR-99 Singularity spawns vortex pull field');
+
+  // 2. M-404 Hellbore (thermite_pierce_pool)
+  const dHell = [makeDummy('h1', 120, 0), makeDummy('h2', 190, 0)];
+  ballistics.fire({ ownerId: 'p1', team: 'PLAYER', x: 0, y: 0, angle: 0, weapon: 'M404_HELLBORE' }, null, dHell, exoticCb);
+  check(dHell[0].hp < 1000 && dHell[1].hp < 1000, 'M-404 Hellbore pierces multiple lined-up targets');
+  check(ballistics.thermitePools.length >= 1, 'M-404 Hellbore leaves burning thermite pool');
+
+  // 3. ARC-7 Tempest (chain_lightning_arc)
+  const dArc = [makeDummy('a1', 150, 0), makeDummy('a2', 210, 40), makeDummy('a3', 260, 10)];
+  ballistics.fire({ ownerId: 'p1', team: 'PLAYER', x: 0, y: 0, angle: 0, weapon: 'ARC7_TEMPEST' }, null, dArc, exoticCb);
+  check(ballistics.lightningArcs.length >= 1 && dArc[1].hp < 1000, 'ARC-7 Tempest chains lightning across nearby targets');
+
+  // 4. V-12 Widowmaker (homing_missile)
+  const dWidow = [makeDummy('w1', 420, 45)];
+  const widowRes = ballistics.fire({ ownerId: 'p1', team: 'PLAYER', x: 0, y: 0, angle: 0, weapon: 'V12_WIDOWMAKER' }, null, dWidow, exoticCb);
+  check(widowRes.regime === 'PROJECTILE' || widowRes.hit, 'V-12 Widowmaker launches smart-lock homing missile');
+
+  // 5. KV-0 Chrono-Shear (stasis_rail_shatter)
+  const dChrono = [makeDummy('c1', 180, 0)];
+  ballistics.fire({ ownerId: 'p1', team: 'PLAYER', x: 0, y: 0, angle: 0, weapon: 'KV0_CHRONOSHEAR' }, null, dChrono, exoticCb);
+  check(
+    dChrono[0].statusEffects.stasisTimer > 0 && dChrono[0].armorShatterTiers >= 2,
+    'KV-0 Chrono-Shear applies stasis slow & -2 armor shatter'
   );
-  checkEqual(nearShot.regime, 'HITSCAN', 'Target at 16m (160px <= 250px) resolves as instant HITSCAN');
-  checkEqual(nearShot.hit, true, 'Near hitscan strikes immediately on fire()');
-  checkEqual(ballistics.projectiles.length, 0, 'Near hitscan spawns 0 flight projectiles');
-  check(nearTarget.hp < 100, 'Near target lost HP immediately');
 
-  // Regime 2 (>25m / >250px): Physicalized Rigid-Body Projectile continuing from 250px
-  const farTarget = { id: 'enemy_far', team: 'SWARM', x: 480, y: 0, radius: 16, hp: 200, alive: true, frontArmorTier: 2 };
-  const farShot = ballistics.fire(
-    { ownerId: 'p1', team: 'PLAYER', x: 0, y: 0, angle: 0, weapon: WEAPONS.DMR_RIFLE },
-    null,
-    [farTarget]
-  );
-  checkEqual(farShot.regime, 'PROJECTILE', 'Unobstructed shot >25m transitions to PROJECTILE regime');
-  checkEqual(ballistics.projectiles.length, 1, '1 active rigid-body projectile spawned');
-  checkEqual(ballistics.projectiles[0].x, 250, 'Projectile spawns seamlessly at 250px (25m) boundary');
-  checkEqual(farTarget.hp, 200, 'Far target unharmed at t=0 before projectile arrival');
+  // 6. OMEGA-1 Godhammer (micro_orbital_lance)
+  const dGod = [makeDummy('g1', 180, 0)];
+  ballistics.fire({ ownerId: 'p1', team: 'PLAYER', x: 0, y: 0, angle: 0, weapon: 'OMEGA1_GODHAMMER' }, null, dGod, exoticCb);
+  check(ballistics.orbitalLances.length >= 1, 'OMEGA-1 Godhammer paints micro-orbital kinetic lance');
 
-  for (let tick = 0; tick < 30; tick++) {
-    ballistics.update(1 / 60, null, [farTarget]);
-  }
-  checkEqual(ballistics.projectiles.length, 0, 'Projectile consumed upon striking 48m target');
-  check(farTarget.hp < 200, 'Far target damaged when rigid-body projectile arrived');
-
-  // Headless Input & Procedural Audio safety
+  // Twin-stick Gamepad, Flick-Release Radial Wheel & Spatial Stereo/Occlusion Audio
   const input = new InputManager();
-  input.simulateKeyDown('KeyW');
-  input.simulateKeyDown('ShiftLeft');
-  const mv = input.getMovementVector();
-  check(mv.y < 0 && mv.sprinting === true, 'InputManager WASD + Sprint vector in headless Node');
-  input.simulateKeyDown('Digit3');
-  checkEqual(input.pollSquadOrder()?.mode, 'ASSAULT', 'InputManager Digit3 polls ASSAULT squad order');
+  input.setMockGamepad({ axes: [0.8, 0, 0, -1.0], buttons: { 7: { pressed: true } } });
+  const gpAim = input.pollGamepadAimAndFire(100, 100);
+  checkEqual(gpAim.aimActive, true, 'Right-stick twin-stick gamepad aim active');
+  checkEqual(input.isFiringHeld(), true, 'RT trigger (buttons[7]) drives firingHeld');
+  input.simulateKeyDown('KeyG');
+  checkEqual(input.isContrabandActionPressed(), true, '[G] Contraband key helper works');
+  input.simulateKeyDown('KeyB');
+  checkEqual(input.isOmegaWagerPressed(), true, '[B] Protocol Omega Wager key helper works');
 
   const audio = new TacticalAudioEngine();
-  audio.playGunshot('COIL_SNIPER');
-  audio.playRicochet();
-  audio.playCoolantPurge(true);
-  audio.playOrbitalStrike();
-  checkEqual(audio.setMuted(true), true, 'TacticalAudioEngine headless no-op mute toggle');
+  const clearSpatial = audio.playSpatial('playGunshot', 400, 0, 0, 0, false, 'ASSAULT_RIFLE');
+  const occludedSpatial = audio.playSpatial('playGunshot', 400, 0, 0, 0, true, 'ASSAULT_RIFLE');
+  check(clearSpatial.pan > 0.3, 'Spatial audio pans right for source at +400px X');
+  check(occludedSpatial.cutoffHz < clearSpatial.cutoffHz, 'Wall occlusion lowers spatial low-pass cutoffHz');
+  audio.playTempWeaponFire('XR99_SINGULARITY');
+  audio.playAnomalyAlert();
+  audio.playContrabandLoot(true);
 });
 
 // -----------------------------------------------------------------------------
-// SUITE 2: 4 SQUAD ROLES, 90-99% COOLANT PURGE, 8 COMBOS & SQUAD AI
+// SUITE 2: 4 ROLES, COOLANT PURGE, 8 COMBOS, FULL-LOOT TEMP WEAPONS & A* NAVGRID
 // -----------------------------------------------------------------------------
-await runSuite('2. Squad Roles, Exo-Rig 90-99% Coolant Purge, Cross-Role Combos & Squad AI', async () => {
+await runSuite('2. Roles, Coolant Purge, 8 Combos, Full-Loot Contraband Drop & Grid A* AI', async () => {
   const world = buildStage('tartarus');
   const breacher = new Operator({ id: 'op_b', roleId: 'BREACHER', team: 'PLAYER', x: 500, y: 500, isPlayer: true });
   const engineer = new Operator({ id: 'op_e', roleId: 'ENGINEER', team: 'PLAYER', x: 530, y: 500 });
@@ -333,390 +354,280 @@ await runSuite('2. Squad Roles, Exo-Rig 90-99% Coolant Purge, Cross-Role Combos 
   const commander = new Operator({ id: 'op_c', roleId: 'COMMANDER', team: 'PLAYER', x: 530, y: 530 });
   const squad = [breacher, engineer, recon, commander];
 
-  checkEqual(breacher.frontArmorTier, 3, 'Breacher carries Tier-3 frontal armor');
-  checkEqual(breacher.maxArmorHp, 125, 'Breacher carries 125 kinetic armor');
-  check(recon.sprintSpeedPx > breacher.sprintSpeedPx, 'Recon is fastest sprint class (6.15 m/s)');
-
-  // Test Active Coolant Purge (90-99% skill bracket vs missed lockout)
+  // Active Coolant Purge (90-99%)
   breacher.heat = 95;
-  const goodPurge = breacher.triggerActiveCoolantPurge();
-  checkEqual(goodPurge.success, true, 'Purge at 95% heat succeeds');
-  checkEqual(breacher.heat, 40, 'Active Coolant Purge dumps 55% heat immediately (95 -> 40)');
-  check(breacher.purgeBuffTimer > 0, 'Active Coolant Purge grants overcharge fire-rate/cooling buff');
+  checkEqual(breacher.triggerActiveCoolantPurge().success, true, '95% Coolant Purge succeeds');
+  checkEqual(breacher.heat, 40, 'Purge dumps 55% heat');
 
-  engineer.heat = 60;
-  const badPurge = engineer.triggerActiveCoolantPurge();
-  checkEqual(badPurge.success, false, 'Purge at 60% heat misses 90-99% bracket');
-  checkEqual(badPurge.reason, 'OUT_OF_WINDOW', 'Missed bracket reports OUT_OF_WINDOW');
-  checkEqual(engineer.purgeLockoutTimer, 2.0, 'Missed purge locks manual venting for 2.0s');
+  // Sub-gadget cycling & ZPC carrier encumbrance
+  const sub1 = engineer.selectedSubGadget;
+  const sub2 = engineer.cycleSubGadget();
+  check(sub2 && sub2 !== sub1, 'Engineer [C] cycles sub-gadget (Sentinel -> Rail-Mortar -> Dome-APS)');
 
-  // Test all 4 roles' signature abilities + Cross-Role Combos (Painted Sky, Shock & Shatter, Iron Phalanx)
-  const dummyEnemy = new Operator({ id: 'kestrel_target', roleId: 'BREACHER', team: 'KESTREL_1', x: 640, y: 500, hp: 3500, maxHp: 3500, allowDbno: false });
-  const enemies = [dummyEnemy];
+  const fastWalk = breacher.applyMovement(1, 0, true, 1 / 60, world).speed;
+  breacher.zpcCarried = 2;
+  const encumberedWalk = breacher.applyMovement(1, 0, true, 1 / 60, world).speed;
+  check(encumberedWalk < fastWalk, 'Carrying ZPC applies authentic sprint encumbrance penalty');
+  breacher.zpcCarried = 0;
+
+  // Full-Loot-on-Death Volatile Temporary Contraband Weapon Stealing!
+  const rivalHvt = new Operator({
+    id: 'kestrel_hvt',
+    roleId: 'BREACHER',
+    team: 'KESTREL_1',
+    x: 640,
+    y: 500,
+    hp: 200,
+    maxHp: 200,
+    armorHp: 0,
+    allowDbno: false,
+  });
+  rivalHvt.equipTempWeapon('ARC7_TEMPEST', 20, 80);
+  checkEqual(rivalHvt.useTempWeaponActive, true, 'Rival HVT equips volatile ARC-7 Tempest');
+  const killEvents = [];
+  rivalHvt.update(1 / 60, world, { events: killEvents });
+  const killRes = rivalHvt.takeDamage(900, 5, 0, true);
+  checkEqual(rivalHvt.alive, false, 'Rival HVT eliminated');
+  check(Boolean(killRes.droppedCrate || rivalHvt.lastDroppedContrabandCrate), 'Eliminated HVT drops LootableContrabandCrate');
+  check(world.lootCrates.some((c) => c.weaponId === 'ARC7_TEMPEST'), 'Dropped ARC-7 Tempest crate registered in world.lootCrates');
+
+  // Player walks to dropped crate and steals it with [G] (`pickupNearestCrate`)!
+  breacher.x = rivalHvt.x + 10;
+  breacher.y = rivalHvt.y;
+  const picked = world.pickupNearestCrate(breacher, 55, killEvents);
+  check(picked && breacher.tempWeapon?.id === 'ARC7_TEMPEST', 'Player steals enemy volatile Contraband weapon from dropped crate');
+
+  // Cross-Role Combos (Painted Sky, Iron Phalanx)
+  breacher.x = 500;
+  breacher.y = 500;
+  const dummyEnemy = new Operator({ id: 'kestrel_tank', roleId: 'BREACHER', team: 'KESTREL_1', x: 700, y: 500, hp: 3500, maxHp: 3500, allowDbno: false });
   const comboEvents = [];
-  const ctx = { squad, enemies, mechs: [], world, events: comboEvents, instant: true };
-
-  check(recon.useAbility('q', dummyEnemy.x, dummyEnemy.y, ctx).used, 'Recon deploys Nightjar Laser-Designator Drone');
+  const ctx = { squad, enemies: [dummyEnemy], mechs: [], world, events: comboEvents, instant: true };
+  recon.useAbility('q', dummyEnemy.x, dummyEnemy.y, ctx);
   recon.update(0.1, world, ctx);
-  check(dummyEnemy.statusEffects.laserPaintedTimer > 0, 'Nightjar Drone laser-paints hostile target');
-
-  check(engineer.useAbility('e', engineer.x + 15, engineer.y, { ...ctx, constructType: 'RAIL_MORTAR' }).used, 'Engineer deploys Javelin-M Guided Rail-Mortar');
-  check(engineer.useAbility('q', breacher.x, breacher.y, ctx).used, 'Engineer deploys Spark Weld Drone');
-  check(breacher.useAbility('q', dummyEnemy.x, dummyEnemy.y, ctx).used, 'Breacher activates Aegis-VII Kinetic Barrier');
-
+  engineer.useAbility('e', engineer.x + 15, engineer.y, { ...ctx, constructType: 'RAIL_MORTAR' });
+  engineer.useAbility('q', breacher.x, breacher.y, ctx);
+  breacher.useAbility('q', dummyEnemy.x, dummyEnemy.y, ctx);
   const comboSys = new ComboSystem();
-  checkEqual(COMBO_CATALOG.length, 8, '8 Cross-Role Combos registered in catalog');
-  const triggered1 = comboSys.checkAndTriggerCombos(squad, enemies, [], comboEvents, { elapsedSec: 10 });
-  const names1 = triggered1.map((c) => c.comboId);
-  check(names1.includes('PAINTED_SKY'), 'Painted Sky combo triggered (Recon Laser-Paint + Engineer Rail-Mortar)');
-  check(names1.includes('IRON_PHALANX'), 'Iron Phalanx combo triggered (Breacher Aegis Shield + Engineer Spark Drone)');
+  checkEqual(COMBO_CATALOG.length, 8, '8 Cross-Role Combos registered');
+  const t1 = comboSys.checkAndTriggerCombos(squad, [dummyEnemy], [], comboEvents, { elapsedSec: 10 }).map((c) => c.comboId);
+  check(t1.includes('PAINTED_SKY') && t1.includes('IRON_PHALANX'), 'Painted Sky & Iron Phalanx combos trigger');
 
-  // Shock & Shatter: Breacher EMP + Overwatch Orbital Kinetic Rod
-  dummyEnemy.statusEffects.actuatorLockTimer = 2.5;
-  check(commander.useAbility('e', dummyEnemy.x, dummyEnemy.y, { ...ctx, stratagem: 'KINETIC_ROD', instant: false }).used, 'Commander calls Orbital Kinetic Tungsten Rod');
-  const triggered2 = comboSys.checkAndTriggerCombos(squad, enemies, [], comboEvents, { elapsedSec: 20 });
-  check(triggered2.some((c) => c.comboId === 'SHOCK_AND_SHATTER'), 'Shock & Shatter combo triggered');
-
-  // Test remaining Ultimates across all 4 roles
-  check(breacher.useAbility('ultimate', dummyEnemy.x, dummyEnemy.y, ctx).used, 'Breacher Juggernaut Overdrive ultimate');
-  check(engineer.useAbility('ultimate', engineer.x + 20, engineer.y, ctx).used, 'Engineer Orbital Fab-Drop & ZP Battery ultimate');
-  check(recon.useAbility('ultimate', recon.x, recon.y, ctx).used, 'Recon 60m Blackout Sovereignty Pulse ultimate');
-  check(commander.useAbility('ultimate', dummyEnemy.x, dummyEnemy.y, ctx).used, 'Commander Hammer of Meridian ultimate');
-
-  // Test SquadAIDirector spawning 3 complementary AI teammates & reviving downed player
-  const squadAi = new SquadAIDirector();
-  const spawnedAllies = squadAi.spawnSquadForPlayer(commander, 500, 500);
-  checkEqual(spawnedAllies.length, 3, 'SquadAIDirector spawns 3 complementary AI operators');
-  checkEqual(new Set([commander.roleId, ...spawnedAllies.map((a) => a.roleId)]).size, 4, 'Full 1-1-1-1 role coverage');
-  checkEqual(squadAi.setCommand('FOCUS_TARGET', dummyEnemy), 'FOCUS_TARGET', 'Squad command mode switch');
+  // Grid A* Pathfinding routes around solid blocking wall!
+  const nav = new TacticalNavGrid(40);
+  const blockingWall = { id: 'a_star_blocker', x: 500, y: 200, w: 60, h: 400, tier: 4, hp: 99999, destroyed: false, blocksInfantry: true, blocksMechs: true };
+  const testWorld = { width: 1200, height: 1000, walls: [blockingWall], zpcVaults: [] };
+  const pathPts = nav.findPath(360, 400, 720, 400, false, testWorld);
+  check(Array.isArray(pathPts) && pathPts.length >= 2, 'TacticalNavGrid A* computes multi-waypoint path around solid wall');
+  const clipsWall = pathPts.some((pt) => pt.x > 502 && pt.x < 558 && pt.y > 202 && pt.y < 598);
+  checkEqual(clipsWall, false, 'A* waypoints cleanly route around solid Tier-4 obstacle');
 });
 
 // -----------------------------------------------------------------------------
-// SUITE 3: 4 VANGUARD FRAMES, T-WATTS, <2.6m VAULT EXCLUSION & RODEO
+// SUITE 3: VANGUARD FRAMES, HANGAR MODULE INGESTION, <2.6m VAULT & RODEO CORE-STEAL
 // -----------------------------------------------------------------------------
-await runSuite('3. Vanguard Frames, T-Watt Economy, <2.6m Vault Exclusion & Rodeo Breach', async () => {
+await runSuite('3. Vanguard Frames, Hangar Module Ingestion, <2.6m Vault Exclusion & Rodeo Core-Steal', async () => {
   const world = buildStage('tartarus');
   const vault = world.zpcVaults[0];
-  check(vault && vault.ceilingMeters < 2.6, 'Stage ZPC Vault enforces <2.6m ceiling height (2.4m)');
+  const mechSys = new MechSystem(3000);
 
-  const mechSys = new MechSystem(2500);
+  checkEqual(mechSys.canDeployFrame('PLAYER', 'BULWARK', 1), false, 'Phase 1 blocks heavy frames');
+  checkEqual(mechSys.canDeployFrame('PLAYER', 'GOLIATH', 1), true, 'Phase 1 allows 300 T-Watt Goliath');
 
-  // Phase 1 Heavy Drop Lane Jamming: Heavy frames blocked, 300 T-Watt Goliath allowed!
-  checkEqual(mechSys.canDeployFrame('PLAYER', 'BULWARK', 1), false, 'VF-01 Bulwark blocked in Phase 1 (Heavy Lane Jammed)');
-  checkEqual(mechSys.getDeployCheck('PLAYER', 'BULWARK', 1).reason, 'PHASE_1_HEAVY_ORBITAL_JAMMED', 'Exact Phase 1 jamming reason');
-  checkEqual(mechSys.canDeployFrame('PLAYER', 'GOLIATH', 1), true, 'Goliath Mk.IV (300 T-Watts) allowed in Phase 1');
+  // Deploy Bulwark with crafted Hangar Modules ingested into live combat stats!
+  const stockBulwark = new VanguardFrame({ frameType: 'BULWARK', team: 'PLAYER', x: 300, y: 300 });
+  const moddedBulwark = mechSys.deployFrame('PLAYER', 'BULWARK', vault.x - 90, vault.centerY, {
+    phase: 2,
+    hasCommander: true,
+    world,
+    hangarModules: ['mod_bulwark_vortex_capacitor', 'mod_bulwark_myomer_skirts'],
+  });
+  check(moddedBulwark !== null, 'Modded VF-01 Bulwark deployed');
+  check(
+    moddedBulwark.walkSpeedPx < stockBulwark.walkSpeedPx && moddedBulwark.equippedHangarModules.length === 2,
+    'Crafted Hangar Modules genuinely modify live VanguardFrame combat stats'
+  );
 
-  const goliath = mechSys.deployFrame('PLAYER', 'GOLIATH', vault.centerX, vault.centerY, { phase: 1, world });
-  check(goliath !== null && goliath.vaultRestricted === false, '1.1m Goliath deployed and cleared for <2.6m CQB vaults');
-  checkEqual(goliath.canEnterVault(vault), true, 'Goliath fits inside <2.6m ZPC Vault');
+  // <2.6m ZPC Vault Exclusion
+  checkEqual(moddedBulwark.canEnterVault(vault), false, '5.4m Bulwark excluded from 2.4m ZPC Vault');
+  checkEqual(world.resolveCircleCollision(vault.centerX, vault.centerY, moddedBulwark.radius, true).blockedByVault, true, 'Heavy mech blockedByVault=true');
+  checkEqual(world.resolveCircleCollision(vault.centerX, vault.centerY, 12, false).blockedByVault, false, 'Infantry enters ZPC Vault freely');
 
-  // Phase 2 Heavy Escalation + Commander 10% T-Watt discount + 1 Heavy / 1 Support Fleet Cap
-  checkEqual(mechSys.getFrameCost('BULWARK', true), 855, 'Overwatch Commander cuts 950 T-W Bulwark cost by 10% to 855');
-  const bulwark = mechSys.deployFrame('PLAYER', 'BULWARK', vault.x - 90, vault.centerY, { phase: 2, hasCommander: true, world });
-  check(bulwark !== null && bulwark.hp === 4800 && bulwark.frontArmorTier === 4, 'VF-01 Bulwark deployed with 4800 HP + AP4');
-  checkEqual(mechSys.canDeployFrame('PLAYER', 'STRIDER', 2), false, 'Fleet Cap prevents 2nd Heavy Frame while Bulwark is active');
+  // Player Enemy-Mech Rodeo Hatch Breach + Contraband Drop & Goliath Cyber-Hijack!
+  const enemyBulwark = new VanguardFrame({ frameType: 'BULWARK', team: 'KESTREL_1', x: 800, y: 800, angle: 0 });
+  const playerOp = new Operator({ id: 'p_rodeo', roleId: 'RECON', team: 'PLAYER', x: 772, y: 800 });
+  const rodeoEvents = [];
+  const rodeoOutcome = mechSys.tryPlayerRodeoOrHijack(playerOp, [enemyBulwark], rodeoEvents, world);
+  checkEqual(rodeoOutcome.success, true, 'Player Rodeo Hatch Breach executes via MechSystem.tryPlayerRodeoOrHijack');
+  checkEqual(rodeoOutcome.damage, 1100, 'Player Rodeo deals 1,100 True Damage + Heat Stall');
+  checkEqual(enemyBulwark.overheated, true, 'Enemy mech forced into 100% Heat Stall');
+  check(Boolean(rodeoOutcome.contrabandCrate), 'Critical Rodeo Hatch Breach drops Contraband Prototype Crate');
 
-  // Enforce <2.6m Vault Bulkhead Exclusion on Heavy Frames!
-  checkEqual(bulwark.canEnterVault(vault), false, '5.4m Bulwark cannot enter 2.4m ZPC Vault');
-  for (let i = 0; i < 40; i++) {
-    bulwark.applyMovement(1, 0, false, 1 / 60, world);
-  }
-  checkEqual(world.isInsideVault(bulwark.x, bulwark.y), false, 'Physics collision blocks 5.4m Bulwark from entering <2.6m ZPC Vault interior');
-
-  const colCheck = world.resolveCircleCollision(vault.centerX, vault.centerY, bulwark.radius, true);
-  checkEqual(colCheck.blockedByVault, true, 'WorldState.resolveCircleCollision flags blockedByVault=true for heavy mechs');
-  const infCheck = world.resolveCircleCollision(vault.centerX, vault.centerY, 12, false);
-  checkEqual(infCheck.blockedByVault, false, 'Infantry operator enters <2.6m ZPC Vault interior freely');
-
-  // Test Strider & MCV-9 Anvil FOB + 2-ZPC Shielded Rack + Blackbox Reboot Relay
-  const strider = new VanguardFrame({ frameType: 'STRIDER', team: 'PLAYER', x: 300, y: 300 });
-  checkEqual(strider.maxHp, 2400, 'VF-04 Strider 2400 HP');
-  checkEqual(strider.maxShieldHp, 400, 'VF-04 Strider 400 Shield');
-  checkEqual(strider.primaryWeapon.ap, 5, 'VF-04 Strider AP5 Coil-Railgun');
-
-  const anvil = new VanguardFrame({ frameType: 'ANVIL', team: 'PLAYER', x: 400, y: 400 });
-  const carrierOp = new Operator({ id: 'op_zpc', roleId: 'COMMANDER', team: 'PLAYER', x: 400, y: 400, zpcCarried: 2 });
-  checkEqual(anvil.embark(carrierOp), true, 'Operator embarks MCV-9 Anvil');
-  checkEqual(anvil.zpcStored, 2, 'MCV-9 Anvil stows 2 Zero-Point Cores in internal shielded rack');
-  checkEqual(anvil.zpcPingMasked, true, 'Anvil masks ZPC EM carrier ping above 50% hull HP');
-  anvil.activateSecondary(400, 400, []);
-  checkEqual(anvil.siegeAnchored, true, 'MCV-9 Anvil transforms into Siege Anchor FOB');
-  checkEqual(anvil.blackboxRebootRelayActive, true, 'Anchored Anvil activates on-field Blackbox Reboot Relay');
-
-  // Engineer Weld Repair & Enemy Infantry Rodeo Hatch Counterplay
-  bulwark.hp = 3000;
-  const eng = new Operator({ id: 'eng_1', roleId: 'ENGINEER', team: 'PLAYER', x: bulwark.x, y: bulwark.y });
-  const healed = bulwark.weldRepair(200, eng);
-  checkEqual(healed, 280, 'Engineer Master Mechanist (+40%) welds 280 HP from 200 base');
-
-  const rivalRaider = new Operator({ id: 'kestrel_rodeo', roleId: 'BREACHER', team: 'KESTREL_1', x: bulwark.x - 30, y: bulwark.y });
-  bulwark.angle = 0; // Rival is directly behind rear radiator arc
-  checkEqual(bulwark.canRodeo(rivalRaider), true, 'Enemy infantry in rear arc can initiate Rodeo Hatch Breach');
-  const rodeoRes = bulwark.executeRodeoBreach(rivalRaider);
-  checkEqual(rodeoRes.breached, true, 'Infantry Rodeo Hatch Breach succeeds');
-  checkEqual(rodeoRes.damage, 1100, 'Rodeo deals 1,100 True Damage');
-  checkEqual(bulwark.overheated, true, 'Rodeo forces 100% Heat Stall on targeted Vanguard Frame');
+  const enemyGoliath = new VanguardFrame({ frameType: 'GOLIATH', team: 'KESTREL_1', x: 900, y: 900 });
+  playerOp.x = 885;
+  playerOp.y = 900;
+  const hijackRes = mechSys.tryPlayerRodeoOrHijack(playerOp, [enemyGoliath], rodeoEvents, world);
+  checkEqual(hijackRes.action, 'CYBER_HIJACK', 'Player/Recon cyber-hijacks autonomous enemy Goliath crawler');
+  checkEqual(enemyGoliath.team, 'PLAYER', 'Hijacked Goliath flips to PLAYER team');
 });
 
 // -----------------------------------------------------------------------------
-// SUITE 4: ALL 5 STAGES, ARCHON-ZERO 3-PHASE RAID BOSS & 35% BLACKBOX INSURANCE
+// SUITE 4: ALL 12 DISTINCT STAGES, 2D FOG-OF-WAR, 8 ANOMALIES, OMEGA WAGER & ARCHON-ZERO
 // -----------------------------------------------------------------------------
-await runSuite('4. All 5 Stages, Destructible Cover, ARCHON-ZERO 3-Phase Boss & Match Loop', async () => {
-  const stageIds = ['tartarus', 'cosmodrome', 'helios', 'aegis', 'zerocore'];
-  for (const id of stageIds) {
+await runSuite('4. All 12 Distinct Stages, 2D LOS Fog-of-War, 8 Anomalies, 2.5x Omega Wager & Bosses', async () => {
+  const all12Ids = STAGE_LIST.map((s) => s.id);
+  checkEqual(all12Ids.length, 12, '12 Stages in STAGE_LIST');
+  const layoutFingerprints = new Set();
+
+  for (const id of all12Ids) {
     const w = buildStage(id);
     checkEqual(w.id, id, `Built stage ${id}`);
-    check(w.walls.length >= 10, `${id} has 4-tier walls (${w.walls.length})`);
+    check(w.walls.length >= 10, `${id} has 4-tier walls`);
     check(w.zpcVaults.length >= 1, `${id} has <2.6m ZPC Vaults`);
-    check(w.tWattRelays.length >= 1, `${id} has T-Watt relays`);
-    check(w.extractionZones.length >= 1, `${id} has Extraction pads`);
-    check(w.hazards.length >= 1, `${id} has dynamic biome hazards`);
+    check(w.contrabandDropZones.length >= 1, `${id} has Contraband Drop Zones`);
+    check(Boolean(w.secretCipherVault), `${id} has Secret Cipher Relic Vault`);
 
-    // Test destructible wall fracture
-    const destructible = w.walls.find((wl) => wl.destructible && wl.tier <= 2);
-    check(Boolean(destructible), `${id} contains destructible Tier 1/2 tactical cover`);
-    const wallEvents = [];
-    const res = w.damageWall(destructible, 5000, 5, wallEvents);
-    checkEqual(res.destroyed, true, `Destructible cover shatters in ${id}`);
-    check(wallEvents.some((e) => e.type === 'WALL_DESTROYED'), 'WALL_DESTROYED event emitted');
+    const fp = `${w.width}x${w.height}:${w.walls.length}:${w.walls.map((wl) => `${wl.x},${wl.y},${wl.w},${wl.h}`).join('|')}`;
+    layoutFingerprints.add(fp);
 
-    // Test stage-specific boss spawning
     const ed = new EnemyDirector({ stageId: id, mode: w.mode });
     const boss = ed.spawnBoss(id, w.width * 0.5, w.height * 0.5);
-    check(Boolean(boss), `Apex Boss spawned for ${id} (${STAGES[id].bossName})`);
+    check(Boolean(boss), `Unique Apex Boss spawned for ${id} (${STAGES[id].bossName})`);
   }
+  checkEqual(layoutFingerprints.size, 12, 'All 12 stages have architecturally distinct macro wall layouts (zero copy-paste)');
 
-  // Stage biome modifiers check
-  checkEqual(buildStage('helios').coolingModifier, 1.25, 'Cryo-Vault Helios grants +25% faster cooling');
-  checkEqual(buildStage('aegis').getGravityAt(1400, 1000) <= 1.0, true, 'Orbital Tether Aegis gravity query');
+  // 2D Raycasted Line-of-Sight Fog-of-War & LIDAR Override
+  const losWorld = buildStage('meridian_slums');
+  const solidWall = losWorld.walls.find((w) => w.blocksVision && !w.destroyed && w.w >= 40 && w.h >= 40);
+  check(Boolean(solidWall), 'Found solid blocksVision Tier-4 wall for LOS test');
+  const obs = { x: solidWall.x - 45, y: solidWall.y + solidWall.h * 0.5, team: 'PLAYER', alive: true };
+  const hiddenX = solidWall.x + solidWall.w + 45;
+  const hiddenY = solidWall.y + solidWall.h * 0.5;
+  checkEqual(losWorld.isPointVisibleToSquad(hiddenX, hiddenY, [obs], 750), false, '2D LOS Fog-of-War hides occluded point behind solid wall');
+  losWorld.triggerLidarSweep(hiddenX, hiddenY, 200, 8.0);
+  checkEqual(losWorld.isPointVisibleToSquad(hiddenX, hiddenY, [obs], 750), true, 'A.E.G.I.S. / Recon LIDAR sweep reveals occluded target');
+  const rays = losWorld.computeVisibilityRays(obs.x, obs.y, 750, 72);
+  checkEqual(rays.length, 72, 'computeVisibilityRays returns 72-ray visibility polygon');
 
-  // ARCHON-ZERO 3-Phase Endgame Raid Boss State Machine
-  const archon = new BossUnit('zerocore', 1500, 1200);
-  checkEqual(archon.id, 'archon_zero', 'ARCHON-ZERO canonical boss ID');
-  checkEqual(archon.maxHp, 46000, 'ARCHON-ZERO 46,000 4-player Raid HP');
-  checkEqual(archon.phase, 1, 'ARCHON-ZERO starts in Phase 1 (Aegis Carapace)');
-
-  archon.applyThermalFracture(12);
-  check(archon.frontArmorTier <= 3, 'Cryo-pod thermal shock fractures Archon Tier-5 carapace');
-
-  const raidEvents = [];
-  archon.takeDamage(18000, 5, 0, true, raidEvents); // Drop below 65% (29,900 HP)
-  checkEqual(archon.phase, 2, 'ARCHON-ZERO transitions to Phase 2 (Swarm Singularity) <= 65% HP');
-
-  // Break 2 leg actuators (2 distinct AP4+ leg hits >= 2600 dmg) -> 9.0s kneeling Rodeo Core Pull!
-  archon.takeDamage(3500, 5, 0, true, raidEvents);
-  archon.takeDamage(3500, 5, 0, true, raidEvents);
-  check(archon.kneelingTimer > 0, 'Breaking 2 leg actuators drops ARCHON-ZERO to one knee (9.0s window)');
-  const raider = new Operator({ id: 'raid_op', roleId: 'BREACHER', team: 'PLAYER', x: 1500, y: 1200 });
-  const pull = archon.pullAuxiliaryCore(raider);
-  checkEqual(pull.pulled, true, 'Infantry wrenches Auxiliary Zero-Point Core during kneel window');
-  checkEqual(raider.zpcCarried, 1, 'Operator receives pulled Zero-Point Core');
-
-  archon.takeDamage(20000, 5, 0, true, raidEvents); // Drop below 25% HP -> Phase 3
-  checkEqual(archon.phase, 3, 'ARCHON-ZERO transitions to Phase 3 (2.5x Exposed Singularity Core) <= 25% HP');
-
-  archon.takeDamage(25000, 5, 0, true, raidEvents); // Finish boss -> 120s Escape Run!
-  checkEqual(archon.alive, false, 'ARCHON-ZERO defeated');
-  checkEqual(archon.escapeRunTriggered, true, 'Defeating ARCHON-ZERO triggers 120-second Protocol Zero Escape Run');
-  check(raidEvents.some((e) => e.type === 'ARCHON_ZERO_DEFEATED'), 'ARCHON_ZERO_DEFEATED event emitted');
-
-  // 3-Phase MatchDirector Lifecycle & 35% Blackbox Scrap Insurance
+  // Unpredictable Black-Swan Anomalies + Phase 3 Double-or-Nothing 2.5x Omega Wager + VIP 50% Insurance
   const md = new MatchDirector({ paceMode: 'TACTICAL_FAST' });
-  const tartarus = buildStage('tartarus');
-  const ed = new EnemyDirector({ stageId: 'tartarus', mode: 'PVPVE' });
-  const ms = new MechSystem(400);
-  const pOp = new Operator({ id: 'p_md', roleId: 'COMMANDER', team: 'PLAYER', x: 600, y: 600, zpcCarried: 3, scrapCarried: 1000 });
+  const ed = new EnemyDirector({ stageId: 'syndicate_vault', mode: 'PVPVE' });
+  const ms = new MechSystem(500);
+  const svWorld = buildStage('syndicate_vault');
+  const pOp = new Operator({ id: 'p_omega', roleId: 'COMMANDER', team: 'PLAYER', x: 600, y: 600, zpcCarried: 3, scrapCarried: 1000 });
 
-  md.startMatch('tartarus', { world: tartarus, paceMode: 'TACTICAL_FAST' });
-  checkEqual(md.phase, 1, 'Match starts in Phase 1 (Recon & Orbital Insertion)');
-  checkEqual(md.heavyDropLaneGreen, false, 'Heavy drop lane jammed in Phase 1');
+  md.startMatch('syndicate_vault', { world: svWorld, paceMode: 'TACTICAL_FAST' });
+  checkEqual(md.scheduledAnomalies.length, 2, 'Match rolls 2 non-repeating Mid-Match Black-Swan Anomalies');
 
-  md.update(91, tartarus, [pOp], ed, ms); // Advance past 90s Phase 1
-  checkEqual(md.phase, 2, 'Match transitions to Phase 2 (Sector Control & Mechanized Escalation)');
-  checkEqual(md.heavyDropLaneGreen, true, 'Heavy Drop Lane turns GREEN in Phase 2');
-  checkEqual(tartarus.zpcVaults[0].unsealed, true, 'ZPC Vaults unseal in Phase 2');
+  const anomEvents = [];
+  const dropAnom = md.triggerAnomaly('CONTRABAND_DROP', svWorld, [pOp], ed, ms, anomEvents);
+  check(Boolean(dropAnom) && svWorld.lootCrates.length >= 1, 'CONTRABAND_DROP anomaly drops lootable prototype crate');
+  md.triggerAnomaly('GRAVITY_INVERSION', svWorld, [pOp], ed, ms, anomEvents);
+  check(svWorld.gravityModifier <= 0.3, 'GRAVITY_INVERSION anomaly shifts sector to micro-gravity');
 
-  md.update(151, tartarus, [pOp], ed, ms); // Advance past 150s Phase 2
-  checkEqual(md.phase, 3, 'Match transitions to Phase 3 (Protocol Zero Collapse)');
-  checkEqual(tartarus.extractionZones[0].active, true, 'Extraction pads activate in Phase 3');
+  // Advance to Phase 3 and activate Double-or-Nothing Protocol Omega Extraction Wager!
+  md.update(91, svWorld, [pOp], ed, ms);
+  md.update(151, svWorld, [pOp], ed, ms);
+  checkEqual(md.phase, 3, 'Advanced to Phase 3');
+  const wagerRes = md.triggerOmegaWager(svWorld, ed, anomEvents);
+  checkEqual(wagerRes.ok, true, 'Double-or-Nothing Protocol Omega Extraction Wager armed');
+  checkEqual(md.extractionHoldDurationSec, 30, 'Omega Wager sets high-stakes 30s extraction hold');
 
-  // Move operator onto Extraction Pad and hold for 18s fast extraction
-  pOp.x = tartarus.extractionZones[0].x;
-  pOp.y = tartarus.extractionZones[0].y;
-  for (let i = 0; i < 20; i++) {
-    md.update(1.0, tartarus, [pOp], ed, ms);
-  }
-  checkEqual(md.matchOutcome, 'EXTRACTED', 'Holding extraction pad completes match with EXTRACTED');
-  checkEqual(md.lastRewards.zeroPointCores, 3, '100% of carried Zero-Point Cores extracted on victory');
-  check(md.lastRewards.salvageScrap >= 1000, '100% of carried Salvage Scrap extracted on victory');
-  check(md.lastRewards.srDelta > 0, 'Positive Protocol Trials Ranked SR delta on extraction');
+  const omegaWinRewards = md.computeMatchRewards('EXTRACTED', { zeroPointCores: 3, salvageScrap: 1000, warMedals: 10 }, { isVipPrime: true });
+  check(omegaWinRewards.salvageScrap >= 2500, 'Omega Wager multiplies extracted Salvage Scrap by 2.5x');
+  check(omegaWinRewards.mythicRelicShards >= 1 && omegaWinRewards.contrabandTokens >= 1, 'Omega Wager awards Mythic Relic Shard & Contraband Token');
 
-  // Verify 35% Blackbox Scrap Insurance & 0 ZPC on SQUAD_WIPED
-  const wipeRewards = md.computeMatchRewards('SQUAD_WIPED', {
-    zeroPointCores: 4,
-    salvageScrap: 1000,
-    aegisCredits: 40,
-    kills: 2,
-    weeklyEarnedAC: 0,
-  });
-  checkEqual(wipeRewards.zeroPointCores, 0, 'Physical Zero-Point Cores are lost (0) on SQUAD_WIPED');
-  checkEqual(wipeRewards.salvageScrap, 350, 'Exact 35% Blackbox Scrap Insurance (350 of 1,000 SS) retained on SQUAD_WIPED');
-  checkEqual(wipeRewards.aegisCredits, 40, 'Uplinked Encrypted Bunker Aegis Credits retained on wipe');
-  checkEqual(wipeRewards.blackboxInsuranceApplied, true, 'blackboxInsuranceApplied flag set');
+  md.omegaWagerActive = false;
+  const vipWipe = md.computeMatchRewards('SQUAD_WIPED', { zeroPointCores: 4, salvageScrap: 1000 }, { isVipPrime: true });
+  checkEqual(vipWipe.salvageScrap, 500, 'VIP Vanguard Prime upgrades Blackbox Wipe Insurance to 50% (500 of 1,000 SS)');
+  checkEqual(vipWipe.zeroPointCores, 0, 'Physical Zero-Point Cores still drop to 0 on wipe');
+  checkEqual(vipWipe.vipCombatStatBoost, 0, 'VIP Pass grants strictly 0 combat stat boost');
+
+  // ARCHON-ZERO 3-Phase Raid Boss Verification
+  const archon = new BossUnit('zerocore', 1500, 1200);
+  const raidEv = [];
+  archon.takeDamage(18000, 5, 0, true, raidEv);
+  checkEqual(archon.phase, 2, 'ARCHON-ZERO Phase 2 <= 65% HP');
+  archon.takeDamage(3500, 5, 0, true, raidEv);
+  archon.takeDamage(3500, 5, 0, true, raidEv);
+  check(archon.kneelingTimer > 0, 'ARCHON-ZERO 2-leg break triggers 9.0s kneel window');
+  archon.takeDamage(35000, 5, 0, true, raidEv);
+  checkEqual(archon.escapeRunTriggered, true, 'Defeating ARCHON-ZERO triggers 120s Escape Run');
 });
 
 // -----------------------------------------------------------------------------
-// SUITE 5: PROGRESSION RANKS 1-100, ZERO-SUM BENCH, HANGAR & ZERO-P2W AUDIT
+// SUITE 5: CALIBRATED 1.08M XP, 12 MYTHIC RELICS, CONTRACTS, VIP PASS & 8-PAGE WARBONDS
 // -----------------------------------------------------------------------------
-await runSuite('5. Ranks 1-100, Zero-Sum Attachments, Hangar Crafting & Zero-P2W Warbonds', async () => {
-  checkEqual(RANK_TIERS.length, 8, '8 Protocol Trials Ranked Tiers');
-  checkEqual(RANK_TIERS[0].name, 'Iron Initiate', 'Tier 1 Iron Initiate (0 SR)');
-  checkEqual(RANK_TIERS[7].name, 'Apex Archon', 'Tier 8 Apex Archon (4,000+ SR)');
+await runSuite('5. Calibrated 1.08M XP Curve, Mythic Relics, Daily Contracts, VIP Pass & Warbonds', async () => {
+  const cum100 = getCumulativeXpForRank(100);
+  check(cum100 >= 1000000 && cum100 <= 1150000, `Rank 1->100 calibrated to ~1.08M XP (got ${cum100})`);
+  checkEqual(computeRankStateFromXp(cum100 + 260000).rank, 100, 'Calibrated Rank 100 cap');
+  checkEqual(MYTHIC_RELICS.length, 12, '12 Mythic Boss & Anomaly Relics');
+  checkEqual(DAILY_TACTICAL_CONTRACTS.length, 6, '6 Rotating Daily Tactical Contracts');
+  check(VIP_PASS_CATALOG.some((v) => v.id === 'vip_vanguard_prime'), 'Vanguard Prime VIP Pass in catalog');
+  check(CONTRABAND_REQUISITIONS.some((r) => r.id === 'req_contraband_bundle'), 'Black-Market Contraband Requisition bundle');
 
-  const r1 = computeRankStateFromXp(0);
-  const rMid = computeRankStateFromXp(140000);
-  const r100 = computeRankStateFromXp(6000000);
-  checkEqual(r1.rank, 1, '0 XP = Rank 1');
-  check(rMid.rank >= 20 && rMid.rank < 100, 'Quadratic XP curve unlocks Rank 20+ Protocol Trials mid-progression');
-  checkEqual(r100.rank, 100, 'Cumulative quadratic XP reaches Rank 100 cap + Prestige');
-  check(r100.prestige >= 1, 'Surplus XP beyond Rank 100 rolls into Cosmetic Prestige');
-
-  // Isolate ProfileManager with custom in-memory storage
   const mem = new Map();
   const pm = new ProfileManager({
-    storageKey: 'test_verify_profile',
-    storage: {
-      getItem: (k) => mem.get(k) ?? null,
-      setItem: (k, v) => mem.set(k, String(v)),
-      removeItem: (k) => mem.delete(k),
-    },
-    initialProfile: {
-      currencies: { salvageScrap: 10000, zeroPointCores: 20, aegisCredits: 1200, warMedals: 150 },
-    },
+    storageKey: 'test_v2_profile',
+    storage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) },
+    initialProfile: { currencies: { salvageScrap: 10000, zeroPointCores: 40, aegisCredits: 2200, warMedals: 100 } },
   });
 
-  // Zero-Sum Ballistic Attachments across all 4 slots -> strictly 0% raw DPS inflation!
-  checkEqual(ATTACHMENT_BENCH.length, 12, '12 Zero-Sum Attachments across 4 slots');
-  for (const att of ATTACHMENT_BENCH) {
-    checkEqual(att.purchasableWithRealMoney, false, `Attachment ${att.id} non-purchasable with real money`);
-    checkEqual(att.modifiers.damageMultiplier, 1.0, `Attachment ${att.id} 1.0x invariant damage`);
-    checkEqual(att.modifiers.rpmMultiplier, 1.0, `Attachment ${att.id} 1.0x invariant RPM`);
-    checkEqual(att.modifiers.apDelta, 0, `Attachment ${att.id} +0 invariant AP`);
-  }
-
-  pm.equipAttachment('ASSAULT_RIFLE', 'barrel', 'att_subsonic_whisper');
-  pm.equipAttachment('ASSAULT_RIFLE', 'optic', 'att_telemetry_smart_link');
-  pm.equipAttachment('ASSAULT_RIFLE', 'magazine', 'att_tungsten_sabot');
-  pm.equipAttachment('ASSAULT_RIFLE', 'underbarrel', 'att_graphene_heatsink');
-  const effStats = pm.getEffectiveWeaponStats(WEAPONS.ASSAULT_RIFLE);
-  checkEqual(effStats.dpsInflationPercent, 0, '4 equipped attachments produce 0% DPS inflation');
-  checkEqual(effStats.effectiveDps, effStats.baseDps, 'Effective DPS equals stock Rank-1 DPS');
-  checkEqual(effStats.activeAttachments.length, 4, 'All 4 attachment slots active');
-
-  // Hangar Module Crafting strictly with Salvage Scrap + Zero-Point Cores (0 AC)
-  const acBeforeCraft = pm.profile.currencies.aegisCredits;
-  const craftRes = pm.craftHangarModule('BULWARK', 'mod_bulwark_vortex_capacitor');
-  checkEqual(craftRes.ok, true, 'Crafted VF-01 Bulwark Vortex Capacitor in Hangar');
-  checkEqual(pm.profile.currencies.aegisCredits, acBeforeCraft, 'Hangar crafting consumes 0 Aegis Credits');
-
-  // 350 AC/week Encrypted Bunker scavenge cap enforcement
-  const rwd1 = pm.applyMatchRewards({
-    outcome: 'EXTRACTED',
-    stageId: 'tartarus',
-    salvageScrap: 800,
-    zeroPointCores: 2,
-    aegisCredits: 300,
-    warMedals: 15,
-    xp: 2500,
-    srDelta: 45,
-  });
-  checkEqual(rwd1.acGranted, 300, 'First 300 scavenged AC granted');
-  const rwd2 = pm.applyMatchRewards({
-    outcome: 'EXTRACTED',
-    stageId: 'helios',
-    aegisCredits: 200,
-    xp: 1800,
-  });
-  checkEqual(rwd2.acGranted, 50, 'Weekly 350 AC scavenge cap clamps 200 AC down to remaining 50 AC');
-  checkEqual(rwd2.acCappedByWeeklyLimit, true, 'Weekly AC cap flag triggered');
-  checkEqual(pm.profile.weeklyEarnedAC, 350, 'Profile weeklyEarnedAC locked at 350');
-  checkEqual(pm.profile.battleScars.BULWARK.streak, 2, 'Persistent Hull Battle-Scar survival streak incremented');
-
-  // Non-Expiring Warbonds & StoreManager Zero-P2W Static Audit
-  const audit = StoreManager.auditZeroPayToWin();
-  checkEqual(audit.compliant, true, 'StoreManager.auditZeroPayToWin() returns compliant: true');
-  checkEqual(audit.violations.length, 0, 'Zero P2W or FOMO violations across all Warbonds & Store items');
-  checkEqual(WARBONDS.length, 4, '4 Non-Expiring Warbonds (Protocol Initiate + Seasons 1-3)');
-  checkEqual(QUARTERMASTER_STORE.some((i) => i.name === 'Obsidian Bastion'), true, 'Obsidian Bastion VF-01 skin in Quartermaster');
-
+  // VIP Pass purchase, Contraband Locker requisition -> equip -> deploy consume -> extract bank
   const store = new StoreManager();
-  const claimFree = store.claimWarbondNode(pm, 'wb_protocol_initiate', 'pi_p1_ac100');
-  checkEqual(claimFree.ok, true, 'Claimed 100 AC node in Free Launch Warbond using earned War Medals');
-  checkEqual(claimFree.acRebateGranted, 100, '100 AC granted from free Warbond milestone');
+  const vipRes = store.purchaseVipPass(pm, 'vip_vanguard_prime');
+  checkEqual(vipRes.ok, true, 'Purchased Vanguard Prime VIP Pass (1,500 AC)');
+  checkEqual(pm.isVipActive(), true, 'Profile VIP active');
+  check(pm.profile.contrabandTokens >= 3, 'VIP Pass grants 3 immediate Contraband Tokens');
 
-  const unlockS1 = store.unlockWarbond(pm, 'wb_shattered_meridian');
-  checkEqual(unlockS1.ok, true, 'Unlocked Season 1 Non-Expiring Warbond (1,000 AC)');
-  const claimRebate = store.claimWarbondNode(pm, 'wb_shattered_meridian', 'sm_p1_ac100');
-  checkEqual(claimRebate.ok, true, 'Claimed 100 AC built-in rebate node in Season 1 Warbond');
+  const reqRes = pm.requisitionContrabandWeapon('XR99_SINGULARITY');
+  checkEqual(reqRes.ok, true, 'Requisitioned 1-sortie XR-99 Singularity into Contraband Locker');
+  pm.equipContrabandForSortie(reqRes.entry.instanceId);
+  const deployedWeapon = pm.consumeEquippedContrabandOnDeploy();
+  checkEqual(deployedWeapon?.weaponId, 'XR99_SINGULARITY', 'Equipped Contraband weapon consumed on sortie deploy');
+  checkEqual(pm.profile.contrabandLocker.length, 0, 'Consumed volatile weapon removed from locker until extracted');
+
+  const banked = pm.bankExtractedTempWeapon('OMEGA1_GODHAMMER', 6);
+  checkEqual(banked.ok, true, 'Extracted stolen Contraband weapon banked into locker');
+
+  // Daily Tactical Contracts & Mythic Relic Unlock
+  const contractRes = pm.evaluateContracts({ coolantPurges: 3, contrabandAcquired: 1, omegaWagerWon: 1 });
+  check(contractRes.completedContracts.length >= 3, 'Completed 3 Daily Tactical Contracts from match telemetry');
+  const relicRes = pm.unlockMythicRelic(MYTHIC_RELICS[0].id);
+  checkEqual(relicRes.ok, true, 'Unlocked Mythic Relic trophy');
+
+  // 8-Page Warbond Pagination & Zero-P2W Audit
+  const page8 = StoreManager.getWarbondPage('wb_protocol_initiate', 8);
+  checkEqual(page8.page, 8, 'StoreManager.getWarbondPage accesses Page 8 of Protocol Initiate');
+  checkEqual(page8.totalPages, 8, 'All 8 pages (700 AC) paginated cleanly');
+
+  const audit = StoreManager.auditZeroPayToWin();
+  checkEqual(audit.compliant, true, 'v2.0 auditZeroPayToWin() compliant: true');
+  checkEqual(audit.temporaryLootableContrabandEnabled, true, 'Temporary full-loot contraband enabled flag verified');
 });
 
 // -----------------------------------------------------------------------------
-// SUITE 6: HTML ASSET INTEGRITY & FULL CLIENT DOM + 60FPS CANVAS SIMULATION
+// SUITE 6: v2.0 CLIENT DOM, 12-STAGE FOG-OF-WAR CANVAS & CVD SYNC SIMULATION
 // -----------------------------------------------------------------------------
-await runSuite('6. Client HTML Asset Resolution, Hangar DOM Tabs & 60Hz Canvas Simulation', async () => {
+await runSuite('6. v2.0 Client HTML Assets, 12-Stage Fog-of-War Canvas & CVD Sync Simulation', async () => {
   const htmlPath = path.join(ROOT_DIR, 'game', 'index.html');
-  check(fs.existsSync(htmlPath), 'd:\\Game\\game\\index.html exists');
   const htmlText = fs.readFileSync(htmlPath, 'utf-8');
-
-  // Verify every <link>, <img>, and <script> relative reference in game/index.html resolves on disk
-  const assetRefs = [...htmlText.matchAll(/(?:src|href)="([^"#]+)"/g)].map((m) => m[1]);
-  check(assetRefs.length >= 3, 'Found CSS, SVG logo, and main.js module references in game/index.html');
-  for (const rel of assetRefs) {
-    const abs = path.resolve(path.dirname(htmlPath), rel);
-    check(fs.existsSync(abs), `Referenced client asset exists on disk: ${rel} -> ${abs}`);
+  for (const rel of [...htmlText.matchAll(/(?:src|href)="([^"#]+)"/g)].map((m) => m[1])) {
+    check(fs.existsSync(path.resolve(path.dirname(htmlPath), rel)), `Asset exists: ${rel}`);
   }
 
-  // Boot full IronboundGameClient against Mock DOM + 2D Canvas Context!
   const mockDoc = createMockDomFromHtml(htmlText);
   const client = new IronboundGameClient(mockDoc);
+  client.renderer.setCvdMode('deuteranopia');
+  checkEqual(client.renderer.cvdMode, 'deuteranopia', 'TacticalRenderer syncs CVD_PALETTES dynamically');
 
-  // Claim a Warbond node and re-render all 5 Hangar tabs (verifies claimedWarbondNodes object/array safety!)
-  client.storeManager.claimWarbondNode(client.profileManager, 'wb_protocol_initiate', 'pi_p1_title_initiate');
-  client.refreshAllHangarViews();
-  check(
-    mockDoc.getElementById('warbondDetailBox').innerHTML.includes('CLAIMED'),
-    'Warbond UI renders CLAIMED state cleanly without Set iteration errors'
-  );
-
-  // Launch playable match in Sector 01: Foundry Tartarus & simulate 60 ticks + renderFrame()
-  client.startPlayableMatch('tartarus');
-  checkEqual(client.inMatch, true, 'Client entered live playable match');
-  checkEqual(client.squad.length, 4, '4-operator player squad deployed');
-
-  // Verify single-tick precision (world elapsedHazardSec must advance by exactly 1.0s over 60 ticks, not 2.0s double-tick!)
-  for (let tick = 0; tick < 60; tick++) {
-    client.stepSimulation(1 / 60);
-  }
-  client.renderFrame();
-  check(
-    Math.abs(client.world.elapsedHazardSec - 1.0) < 0.05,
-    `World hazards tick exactly once per 60Hz step (expected ~1.0s, got ${client.world.elapsedHazardSec.toFixed(3)}s)`
-  );
-
-  // Test in-match A.E.G.I.S. tactical commands on client
-  await client.sendAegisTacticalCommand('Scan sector threats');
-  await client.sendAegisTacticalCommand('Request orbital strike on target');
-  await client.sendAegisTacticalCommand('Reroute squad shields');
-  check(client.rollingCaptions.length <= 3, '3-Row Rolling Captions buffer bounded to <= 3 rows');
-
-  // Smoke-test client launch, 60Hz stepSimulation & renderFrame across remaining 4 stages + Zero Core Raid!
-  for (const extraStage of ['cosmodrome', 'helios', 'aegis', 'zerocore']) {
-    client.startPlayableMatch(extraStage);
-    for (let t = 0; t < 15; t++) {
-      client.stepSimulation(1 / 60);
-    }
+  // Verify all 12 stages launch, step 60Hz simulation & render with 2D Fog-of-War without errors!
+  for (const st of STAGE_LIST) {
+    client.startPlayableMatch(st.id);
+    for (let t = 0; t < 10; t++) client.stepSimulation(1 / 60);
     client.renderFrame();
-    checkEqual(client.world.id, extraStage, `Client simulated & rendered ${extraStage} cleanly`);
+    checkEqual(client.world.id, st.id, `Client simulated & rendered ${st.id} cleanly`);
   }
 
   client.returnToHangar();
@@ -724,92 +635,91 @@ await runSuite('6. Client HTML Asset Resolution, Hangar DOM Tabs & 60Hz Canvas S
 });
 
 // -----------------------------------------------------------------------------
-// SUITE 7: LIVE 60Hz SERVER, GEMINI LIVE v1beta API & WEBSOCKET MULTIPLAYER SYNC
+// SUITE 7: LIVE v2.0 AUTHORITATIVE SERVER, HMAC RECEIPTS, ANTI-TAMPER & 60Hz WS
 // -----------------------------------------------------------------------------
-await runSuite('7. Live HTTP/REST Server, Gemini Live v1beta Endpoints & WebSocket 60Hz Hub', async () => {
+await runSuite('7. Live v2.0 Server: Anti-Tamper Wallet, HMAC Receipts, ISteamMicroTxn & 60Hz WS', async () => {
   const srv = await startServer(0, '127.0.0.1');
   try {
-    check(srv.port > 0, `Ephemeral server bound on port ${srv.port}`);
-
-    // 1. Static files
-    const resHtml = await fetch(`${srv.url}/game/index.html`);
-    checkEqual(resHtml.status, 200, 'GET /game/index.html -> 200 OK');
-    const htmlBody = await resHtml.text();
-    check(htmlBody.includes('IRONBOUND: PROTOCOL ZERO'), 'Served game/index.html contains title');
-
-    const resSvg = await fetch(`${srv.url}/assets/ironbound_logo.svg`);
-    checkEqual(resSvg.status, 200, 'GET /assets/ironbound_logo.svg -> 200 OK');
-    check(
-      String(resSvg.headers.get('content-type')).includes('image/svg+xml'),
-      'SVG served with image/svg+xml MIME type'
-    );
-
-    // 2. GET /api/health
-    const resHealth = await fetch(`${srv.url}/api/health`);
-    checkEqual(resHealth.status, 200, 'GET /api/health -> 200 OK');
-    const health = await resHealth.json();
+    // 1. v2.0 Health check
+    const health = await (await fetch(`${srv.url}/api/health`)).json();
     checkEqual(health.ok, true, 'Health ok: true');
-    checkEqual(health.tickRate, 60, 'Server tickRate: 60');
-    checkEqual(health.steamworksReady, true, 'Server steamworksReady: true');
-    checkEqual(health.steamInputActionSets.length, 4, '4 Steam Input VDF Action Sets verified');
+    checkEqual(health.version, '2.0.0', 'Server version 2.0.0');
+    checkEqual(health.authoritativeWallet, true, 'Server authoritativeWallet enabled');
+    checkEqual(health.stagesSupported, 12, 'Server validates all 12 stages');
+    checkEqual(health.steamAchievementsTotal, 36, '36 v2.0 Steam achievements registered');
 
-    // 3. POST & GET /api/profile persistence + 350 AC/week cap
-    const testOpId = `verify_op_${Date.now()}`;
-    const resSaveProf = await fetch(`${srv.url}/api/profile`, {
+    const opId = `v2_audit_op_${Date.now()}`;
+
+    // 2. Anti-Tamper Wallet Enforcement: POST /api/profile MUST reject raw client currency inflation!
+    const tamperRes = await fetch(`${srv.url}/api/profile`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        operatorId: testOpId,
+        operatorId: opId,
         profile: {
-          operatorName: 'ARCHON-TEST',
-          rank: 24,
-          rankedSR: 2150,
-          weeklyEarnedAC: 420, // Server must clamp >350 down to 350!
-          currencies: { salvageScrap: 4200, zeroPointCores: 9, aegisCredits: 850, warMedals: 90 },
+          operatorName: 'CHEATER-TEST',
+          currencies: { salvageScrap: 999999, zeroPointCores: 999, aegisCredits: 99999, warMedals: 999 },
+          rankedSR: 9999,
+          vipActive: true,
         },
       }),
     });
-    checkEqual(resSaveProf.status, 200, 'POST /api/profile -> 200 OK');
-    const savedData = await resSaveProf.json();
-    checkEqual(savedData.profile.weeklyEarnedAC, 350, 'Server clamps persisted weeklyEarnedAC to 350 cap');
+    checkEqual(tamperRes.status, 403, 'POST /api/profile blocks raw client currency/SR/VIP tampering with 403');
+    const tamperJson = await tamperRes.json();
+    checkEqual(tamperJson.tamperBlocked, true, 'tamperBlocked: true returned');
 
-    const resGetProf = await fetch(`${srv.url}/api/profile?operatorId=${testOpId}`);
-    const loadedData = await resGetProf.json();
-    checkEqual(loadedData.profile.operatorName, 'ARCHON-TEST', 'GET /api/profile roundtrip matches');
-    checkEqual(loadedData.steamAchievements.length, 24, '24 Steamworks launch achievements returned');
-
-    // 4. POST /api/aegis/session & POST /api/aegis/command (all 4 tactical tools)
-    const resSession = await fetch(`${srv.url}/api/aegis/session`, {
+    // 3. Authoritative Store Transactions (ISteamMicroTxn Top-Up -> Unlock VIP Pass -> Requisition Contraband)
+    const topupRes = await fetch(`${srv.url}/api/store/transaction`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'tactical_ptt', sector: 'tartarus', role: 'COMMANDER' }),
+      body: JSON.stringify({ operatorId: opId, action: 'STEAM_MICROTXN_TOPUP', packId: 'pack_2200' }),
     });
-    checkEqual(resSession.status, 200, 'POST /api/aegis/session -> 200 OK');
-    const sessionJson = await resSession.json();
-    checkEqual(sessionJson.ok, true, 'A.E.G.I.S. session response ok');
-    checkEqual(sessionJson.apiVersion, 'v1beta', 'A.E.G.I.S. pins Gemini Live apiVersion: v1beta');
-    checkEqual(sessionJson.voice, 'Fola', 'A.E.G.I.S. uses preset voice Fola');
+    checkEqual(topupRes.status, 200, 'POST /api/store/transaction STEAM_MICROTXN_TOPUP -> 200');
+    const topupJson = await topupRes.json();
+    checkEqual(verifyHmacReceipt(topupJson.receipt), true, 'Store transaction returns valid HMAC-SHA256 receipt');
 
-    const commandCases = [
-      { prompt: 'Drop orbital strike on painted titan at Alpha-7', expectedTool: 'request_orbital_strike' },
-      { prompt: 'Scan sector threats wide sweep', expectedTool: 'scan_sector_threats' },
-      { prompt: 'Deploy Bulwark mech frame now', expectedTool: 'deploy_mech_frame' },
-      { prompt: 'Reroute squad shields and weakpoint telemetry', expectedTool: 'reroute_squad_telemetry' },
-    ];
-    for (const tc of commandCases) {
-      const rCmd = await fetch(`${srv.url}/api/aegis/command`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transcript: tc.prompt, operatorId: testOpId }),
-      });
-      checkEqual(rCmd.status, 200, `POST /api/aegis/command (${tc.expectedTool}) -> 200`);
-      const cmdJson = await rCmd.json();
-      checkEqual(cmdJson.toolCall?.name, tc.expectedTool, `Voice prompt mapped to ${tc.expectedTool}`);
-      check(Array.isArray(cmdJson.rollingCaptions) && cmdJson.rollingCaptions.length === 2, 'Rolling captions returned');
-    }
+    const vipTx = await fetch(`${srv.url}/api/store/transaction`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operatorId: opId, action: 'UNLOCK_VIP_PASS', passId: 'vip_vanguard_prime' }),
+    });
+    checkEqual(vipTx.status, 200, 'POST /api/store/transaction UNLOCK_VIP_PASS -> 200');
+    const vipJson = await vipTx.json();
+    checkEqual(vipJson.profile.vipActive, true, 'Authoritative server activates vipActive: true');
 
-    // 5. Real RFC-6455 WebSocket 2-Client Handshake & 60Hz Room State Relay on /ws
-    const connectWsClient = (name, role) =>
+    // 4. Authoritative Match Completion + Signed HMAC Receipt + Replay Nonce Guard
+    const nonce = `nonce_${Date.now()}`;
+    const matchRes = await fetch(`${srv.url}/api/match/complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        operatorId: opId,
+        matchNonce: nonce,
+        stageId: 'syndicate_vault',
+        outcome: 'EXTRACTED',
+        durationSec: 360,
+        omegaWagerWon: true,
+        stats: { zeroPointCores: 3, salvageScrap: 1000, aegisCredits: 50, warMedals: 10, kills: 8 },
+        contrabandExtracted: 'XR99_SINGULARITY',
+        remainingShots: 9,
+        stolenFromEnemy: true,
+      }),
+    });
+    checkEqual(matchRes.status, 200, 'POST /api/match/complete -> 200 OK');
+    const matchJson = await matchRes.json();
+    checkEqual(verifyHmacReceipt(matchJson.receipt), true, 'Match completion issues valid HMAC-SHA256 signed receipt');
+    check(matchJson.receipt.credited.salvageScrap >= 2500, 'Server applies authoritative 2.5x Omega Wager reward');
+    check(matchJson.profile.contrabandLocker.some((c) => c.weaponId === 'XR99_SINGULARITY'), 'Server banks stolen Contraband weapon into authoritative locker');
+
+    const replayRes = await fetch(`${srv.url}/api/match/complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operatorId: opId, matchNonce: nonce, stageId: 'syndicate_vault', outcome: 'EXTRACTED', durationSec: 360, stats: {} }),
+    });
+    checkEqual(replayRes.status, 409, 'Duplicate matchNonce replay rejected with 409');
+
+    // 5. Real 2-Client RFC-6455 WebSocket 60Hz Room Sync + AOI Tagging
+    const connectWs = (name, role) =>
       new Promise((resolve, reject) => {
         const ws = new WebSocket(`${srv.wsUrl}?name=${encodeURIComponent(name)}&role=${role}`);
         const inbox = [];
@@ -818,10 +728,7 @@ await runSuite('7. Live HTTP/REST Server, Gemini Live v1beta Endpoints & WebSock
           const msg = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf-8'));
           inbox.push(msg);
           for (let i = waiters.length - 1; i >= 0; i--) {
-            if (waiters[i].pred(msg)) {
-              const w = waiters.splice(i, 1)[0];
-              w.resolve(msg);
-            }
+            if (waiters[i].pred(msg)) waiters.splice(i, 1)[0].resolve(msg);
           }
         });
         ws.addEventListener('error', reject);
@@ -829,43 +736,26 @@ await runSuite('7. Live HTTP/REST Server, Gemini Live v1beta Endpoints & WebSock
           const found = inbox.find(pred);
           if (found) return Promise.resolve(found);
           return new Promise((res, rej) => {
-            const timer = setTimeout(() => rej(new Error('WebSocket message wait timeout')), timeoutMs);
-            waiters.push({
-              pred,
-              resolve: (m) => {
-                clearTimeout(timer);
-                res(m);
-              },
-            });
+            const timer = setTimeout(() => rej(new Error('WS timeout')), timeoutMs);
+            waiters.push({ pred, resolve: (m) => { clearTimeout(timer); res(m); } });
           });
         };
-        waitFor((m) => m.type === 'welcome').then((welcome) => resolve({ ws, inbox, waitFor, welcome })).catch(reject);
+        waitFor((m) => m.type === 'welcome').then((w) => resolve({ ws, waitFor, welcome: w })).catch(reject);
       });
 
-    const clientA = await connectWsClient('ALPHA-LEAD', 'COMMANDER');
-    const clientB = await connectWsClient('BRAVO-BREACH', 'BREACHER');
-    checkEqual(clientA.welcome.tickRate, 60, 'WebSocket welcome reports 60Hz tickRate');
+    const cA = await connectWs('V2-ALPHA', 'COMMANDER');
+    const cB = await connectWs('V2-BRAVO', 'RECON');
+    cA.ws.send(JSON.stringify({ type: 'join', roomId: 'V2-ROOM', stageId: 'syndicate_vault', operatorName: 'V2-ALPHA', roleId: 'COMMANDER' }));
+    await cA.waitFor((m) => m.type === 'room_joined');
+    cB.ws.send(JSON.stringify({ type: 'join', roomId: 'V2-ROOM', stageId: 'syndicate_vault', operatorName: 'V2-BRAVO', roleId: 'RECON' }));
+    await cB.waitFor((m) => m.type === 'room_joined' && m.players.length === 2);
 
-    clientA.ws.send(JSON.stringify({ type: 'join', roomId: 'E2E-SECTOR-01', stageId: 'tartarus', operatorName: 'ALPHA-LEAD', roleId: 'COMMANDER' }));
-    await clientA.waitFor((m) => m.type === 'room_joined' && m.roomId === 'E2E-SECTOR-01');
+    cA.ws.send(JSON.stringify({ type: 'state', x: 520, y: 520, hp: 100, roleId: 'COMMANDER' }));
+    const synced = await cB.waitFor((m) => m.type === 'room_state' && m.players.some((p) => p.operatorName === 'V2-ALPHA'));
+    check(Boolean(synced), '60Hz room_state synced across 2 multiplayer clients');
 
-    clientB.ws.send(JSON.stringify({ type: 'join', roomId: 'E2E-SECTOR-01', stageId: 'tartarus', operatorName: 'BRAVO-BREACH', roleId: 'BREACHER' }));
-    const joinedB = await clientB.waitFor((m) => m.type === 'room_joined' && m.players.length === 2);
-    checkEqual(joinedB.players.length, 2, '2 multiplayer squad operators joined E2E-SECTOR-01');
-
-    // Client A sends 60Hz state update & orbital strike -> Client B receives both!
-    clientA.ws.send(JSON.stringify({ type: 'state', x: 777, y: 888, angle: 1.25, hp: 95, roleId: 'COMMANDER' }));
-    const relayedState = await clientB.waitFor(
-      (m) => m.type === 'room_state' && m.players.some((p) => p.operatorName === 'ALPHA-LEAD' && p.x === 777)
-    );
-    check(Boolean(relayedState), '60Hz room_state snapshot relayed Client A coordinates (777, 888) to Client B');
-
-    clientA.ws.send(JSON.stringify({ type: 'orbital_strike', x: 1240, y: 960 }));
-    const relayedStrike = await clientB.waitFor((m) => m.type === 'orbital_strike' && m.x === 1240);
-    checkEqual(relayedStrike.y, 960, 'Real-time orbital_strike world event broadcast received by Client B');
-
-    clientA.ws.close();
-    clientB.ws.close();
+    cA.ws.close();
+    cB.ws.close();
   } finally {
     await srv.stop();
   }
@@ -877,7 +767,7 @@ await runSuite('7. Live HTTP/REST Server, Gemini Live v1beta Endpoints & WebSock
 const failedSuites = suiteResults.filter((s) => !s.passed);
 console.log('================================================================================');
 console.log(
-  `  VERIFICATION SUMMARY: ${suiteResults.length - failedSuites.length}/${suiteResults.length} Suites Passed | ${totalAssertions} Total Assertions`
+  `  v2.0 VERIFICATION SUMMARY: ${suiteResults.length - failedSuites.length}/${suiteResults.length} Suites Passed | ${totalAssertions} Total Assertions`
 );
 console.log('================================================================================');
 

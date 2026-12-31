@@ -1,6 +1,10 @@
 /**
- * IRONBOUND: PROTOCOL ZERO
- * Zero-External-Asset WebAudio Procedural Tactical Synthesizer
+ * IRONBOUND: PROTOCOL ZERO (v2.0 Top-5 Global Tier Expansion)
+ * Zero-External-Asset WebAudio Procedural Tactical Synthesizer with:
+ *   - True Spatial Stereo Panning (`StereoPannerNode`), `1/r` Distance Attenuation & Wall-Occlusion Low-Pass DSP
+ *   - Distinct Exotic Temporary Prototype Weapon Synths (`playTempWeaponFire`)
+ *   - Black-Swan Anomaly Sirens (`playAnomalyAlert`), Contraband Mythic Loot Chimes (`playContrabandLoot`),
+ *     & Protocol Omega Wager War-Horns (`playOmegaWager`)
  * Safe headless no-op when `typeof AudioContext === 'undefined'` (Node.js >= 20 ESM tests)
  */
 
@@ -15,6 +19,59 @@ const GUNSHOT_PROFILES = Object.freeze({
   ROTARY_35MM: { freqStart: 145, freqEnd: 42, dur: 0.15, noiseDur: 0.12, filterFreq: 1400, gain: 0.44, wave: 'sawtooth' }
 });
 
+const TEMP_WEAPON_PROFILES = Object.freeze({
+  XR99_SINGULARITY: { carrierStart: 420, carrierEnd: 38, modFreq: 28, modDepth: 140, dur: 0.42, filterFreq: 880, gain: 0.46, wave: 'sine' },
+  M404_HELLBORE: { carrierStart: 640, carrierEnd: 120, modFreq: 95, modDepth: 180, dur: 0.24, filterFreq: 2900, gain: 0.40, wave: 'sawtooth' },
+  ARC7_TEMPEST: { carrierStart: 1680, carrierEnd: 320, modFreq: 420, modDepth: 650, dur: 0.19, filterFreq: 4200, gain: 0.38, wave: 'square' },
+  V12_WIDOWMAKER: { carrierStart: 310, carrierEnd: 780, modFreq: 60, modDepth: 85, dur: 0.21, filterFreq: 2200, gain: 0.36, wave: 'triangle' },
+  KV0_CHRONOSHEAR: { carrierStart: 2400, carrierEnd: 88, modFreq: 540, modDepth: 360, dur: 0.34, filterFreq: 4800, gain: 0.50, wave: 'sawtooth' },
+  OMEGA1_GODHAMMER: { carrierStart: 1320, carrierEnd: 54, modFreq: 180, modDepth: 290, dur: 0.38, filterFreq: 3400, gain: 0.52, wave: 'sawtooth' }
+});
+
+/**
+ * Pure deterministic spatial audio math helper (used by both live WebAudio graph and headless Node tests).
+ */
+export function computeSpatialAudioParams(
+  sourceX = 0,
+  sourceY = 0,
+  listenerX = 0,
+  listenerY = 0,
+  occluded = false
+) {
+  const dx = (Number(sourceX) || 0) - (Number(listenerX) || 0);
+  const dy = (Number(sourceY) || 0) - (Number(listenerY) || 0);
+  const distance = Math.hypot(dx, dy);
+
+  // Stereo pan (-0.95 left .. +0.95 right across 540px half-screen)
+  const pan = Number(Math.max(-0.95, Math.min(0.95, dx / 540)).toFixed(4));
+
+  // 1/r inverse-distance attenuation curve (reference 180px, audible out to 1900px)
+  const refDist = 180;
+  const maxDist = 1900;
+  let gain =
+    distance >= maxDist
+      ? 0.025
+      : Math.max(0.03, Math.min(1.0, refDist / (refDist + Math.max(0, distance - 80) * 0.85)));
+
+  if (occluded) {
+    gain *= 0.56;
+  }
+  gain = Number(gain.toFixed(4));
+
+  // Biquad low-pass wall-occlusion & atmospheric HF roll-off cutoff
+  const cutoffHz = occluded
+    ? Math.max(380, Math.round(680 - Math.min(240, distance * 0.15)))
+    : Math.max(2200, Math.round(14500 - Math.min(11500, distance * 5.8)));
+
+  return {
+    pan,
+    distance: Number(distance.toFixed(2)),
+    gain,
+    occluded: Boolean(occluded),
+    cutoffHz
+  };
+}
+
 export class TacticalAudioEngine {
   constructor() {
     this.muted = false;
@@ -24,6 +81,8 @@ export class TacticalAudioEngine {
     this.masterGain = null;
     this.compressor = null;
     this._noiseBuffer = null;
+    this._activeSpatialBus = null;
+    this.lastSpatialParams = null;
     this._supported =
       typeof globalThis !== 'undefined' &&
       (typeof globalThis.AudioContext !== 'undefined' ||
@@ -75,7 +134,6 @@ export class TacticalAudioEngine {
     let lastOut = 0;
     for (let i = 0; i < length; i++) {
       const white = Math.random() * 2 - 1;
-      // Blend crisp white transient texture with warm tactical low-mid body
       lastOut = (lastOut + 0.14 * white) / 1.14;
       channel[i] = white * 0.65 + lastOut * 1.1;
     }
@@ -83,13 +141,102 @@ export class TacticalAudioEngine {
   }
 
   _outputNode() {
+    if (this._activeSpatialBus) return this._activeSpatialBus;
     return this.compressor || this.masterGain || this.ctx?.destination;
   }
 
   /**
-   * Synthesizes weapon-specific procedural ballistic gunfire.
+   * Routes any sound callback (or method name) through a 2D spatialized WebAudio sub-chain:
+   *   Source -> BiquadFilterNode (low-pass wall occlusion) -> StereoPannerNode -> 1/r Distance Gain -> Compressor
+   * Fully backward-compatible & safe in headless Node tests (returns computed spatial telemetry).
+   */
+  playSpatial(
+    fn,
+    sourceX = 0,
+    sourceY = 0,
+    listenerX = 0,
+    listenerY = 0,
+    occluded = false,
+    ...extraArgs
+  ) {
+    const spatial = computeSpatialAudioParams(sourceX, sourceY, listenerX, listenerY, occluded);
+    this.lastSpatialParams = spatial;
+
+    const invokeCallback = () => {
+      if (typeof fn === 'function') {
+        fn(this);
+      } else if (typeof fn === 'string') {
+        if (typeof this[fn] === 'function') {
+          this[fn](...extraArgs);
+        } else if (TEMP_WEAPON_PROFILES[fn]) {
+          this.playTempWeaponFire(fn);
+        } else {
+          this.playGunshot(fn);
+        }
+      }
+    };
+
+    const ctx = this._ensureContext();
+    if (!ctx) {
+      // Safe headless execution so method arguments & side-effect checks still validate
+      invokeCallback();
+      return spatial;
+    }
+
+    const now = ctx.currentTime;
+    const baseOut = this.compressor || this.masterGain || ctx.destination;
+
+    const occlusionFilter = ctx.createBiquadFilter();
+    occlusionFilter.type = 'lowpass';
+    occlusionFilter.frequency.setValueAtTime(spatial.cutoffHz, now);
+    occlusionFilter.Q.setValueAtTime(occluded ? 0.9 : 0.5, now);
+
+    const distGain = ctx.createGain();
+    distGain.gain.setValueAtTime(spatial.gain, now);
+
+    let pannerNode = null;
+    if (typeof ctx.createStereoPanner === 'function') {
+      pannerNode = ctx.createStereoPanner();
+      pannerNode.pan.setValueAtTime(spatial.pan, now);
+      occlusionFilter.connect(pannerNode);
+      pannerNode.connect(distGain);
+    } else {
+      occlusionFilter.connect(distGain);
+    }
+    distGain.connect(baseOut);
+
+    const prevBus = this._activeSpatialBus;
+    this._activeSpatialBus = occlusionFilter;
+    try {
+      invokeCallback();
+    } finally {
+      this._activeSpatialBus = prevBus;
+    }
+
+    if (typeof setTimeout === 'function') {
+      const timer = setTimeout(() => {
+        try {
+          occlusionFilter.disconnect();
+          if (pannerNode) pannerNode.disconnect();
+          distGain.disconnect();
+        } catch {
+          // Ignore teardown errors
+        }
+      }, 1500);
+      if (timer && typeof timer.unref === 'function') timer.unref();
+    }
+
+    return spatial;
+  }
+
+  /**
+   * Synthesizes weapon-specific procedural ballistic gunfire (delegates exotic prototypes to `playTempWeaponFire`).
    */
   playGunshot(weaponId = 'ASSAULT_RIFLE') {
+    if (TEMP_WEAPON_PROFILES[weaponId]) {
+      return this.playTempWeaponFire(weaponId);
+    }
+
     const ctx = this._ensureContext();
     if (!ctx) return;
 
@@ -98,7 +245,6 @@ export class TacticalAudioEngine {
     const out = this._outputNode();
     const intensityBoost = 1 + this.combatIntensity * 0.12;
 
-    // 1. Punchy body punch oscillator
     const osc = ctx.createOscillator();
     const oscGain = ctx.createGain();
     osc.type = profile.wave;
@@ -113,7 +259,6 @@ export class TacticalAudioEngine {
     osc.start(now);
     osc.stop(now + profile.dur + 0.01);
 
-    // 2. Supersonic propellant crack (filtered noise burst)
     if (this._noiseBuffer) {
       const noise = ctx.createBufferSource();
       noise.buffer = this._noiseBuffer;
@@ -134,7 +279,6 @@ export class TacticalAudioEngine {
       noise.stop(now + profile.noiseDur + 0.01);
     }
 
-    // 3. Hyper-velocity rail harmonic ring for COIL_SNIPER
     if (profile.railHarmonic) {
       const ring = ctx.createOscillator();
       const rGain = ctx.createGain();
@@ -149,7 +293,6 @@ export class TacticalAudioEngine {
       ring.stop(now + 0.27);
     }
 
-    // 4. EMP arc chirp for ANTI_MECH_LAUNCHER
     if (profile.empChirp) {
       const emp = ctx.createOscillator();
       const eGain = ctx.createGain();
@@ -162,6 +305,67 @@ export class TacticalAudioEngine {
       eGain.connect(out);
       emp.start(now);
       emp.stop(now + 0.16);
+    }
+  }
+
+  /**
+   * Exotic FM + resonant filter synthesis for all 6 Volatile Temporary Prototype Weapons.
+   */
+  playTempWeaponFire(weaponId = 'XR99_SINGULARITY') {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    const p = TEMP_WEAPON_PROFILES[weaponId] || TEMP_WEAPON_PROFILES.XR99_SINGULARITY;
+    const now = ctx.currentTime;
+    const out = this._outputNode();
+
+    const carrier = ctx.createOscillator();
+    const mod = ctx.createOscillator();
+    const modGain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    carrier.type = p.wave;
+    carrier.frequency.setValueAtTime(p.carrierStart, now);
+    carrier.frequency.exponentialRampToValueAtTime(Math.max(24, p.carrierEnd), now + p.dur);
+
+    mod.type = 'sine';
+    mod.frequency.setValueAtTime(p.modFreq, now);
+    modGain.gain.setValueAtTime(p.modDepth, now);
+    modGain.gain.exponentialRampToValueAtTime(8, now + p.dur);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(p.filterFreq, now);
+    filter.Q.setValueAtTime(3.2, now);
+
+    gain.gain.setValueAtTime(p.gain, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + p.dur);
+
+    mod.connect(modGain);
+    modGain.connect(carrier.frequency);
+    carrier.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+
+    mod.start(now);
+    carrier.start(now);
+    mod.stop(now + p.dur + 0.02);
+    carrier.stop(now + p.dur + 0.02);
+
+    if (this._noiseBuffer) {
+      const burst = ctx.createBufferSource();
+      burst.buffer = this._noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(p.filterFreq * 0.75, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(p.gain * 0.55, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + p.dur * 0.75);
+      burst.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(out);
+      burst.start(now);
+      burst.stop(now + p.dur * 0.75 + 0.01);
     }
   }
 
@@ -261,7 +465,6 @@ export class TacticalAudioEngine {
     const now = ctx.currentTime;
     const out = this._outputNode();
 
-    // Servo actuator pre-whine
     const servo = ctx.createOscillator();
     const sGain = ctx.createGain();
     servo.type = 'triangle';
@@ -274,7 +477,6 @@ export class TacticalAudioEngine {
     servo.start(now);
     servo.stop(now + 0.08);
 
-    // Footfall impact thud
     const thud = ctx.createOscillator();
     const tGain = ctx.createGain();
     thud.type = 'sine';
@@ -320,7 +522,6 @@ export class TacticalAudioEngine {
         steam.stop(now + 0.42);
       }
 
-      // Confirmation harmonic double-chime
       const chime = ctx.createOscillator();
       const cGain = ctx.createGain();
       chime.type = 'sine';
@@ -333,7 +534,6 @@ export class TacticalAudioEngine {
       chime.start(now);
       chime.stop(now + 0.23);
     } else {
-      // Thermal vent lockout fault buzz
       const buzz = ctx.createOscillator();
       const bGain = ctx.createGain();
       buzz.type = 'sawtooth';
@@ -358,7 +558,6 @@ export class TacticalAudioEngine {
     const now = ctx.currentTime;
     const out = this._outputNode();
 
-    // Descending orbital reentry whistle
     const beam = ctx.createOscillator();
     const bGain = ctx.createGain();
     beam.type = 'sawtooth';
@@ -379,7 +578,6 @@ export class TacticalAudioEngine {
     beam.start(now);
     beam.stop(now + 0.60);
 
-    // Follow-up hyper-kinetic impact boom
     this.playExplosion(1.65);
   }
 
@@ -419,6 +617,84 @@ export class TacticalAudioEngine {
   }
 
   /**
+   * Black-Swan Mid-Match Anomaly tritone warp siren.
+   */
+  playAnomalyAlert() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const out = this._outputNode();
+    const notes = [311.13, 440.0, 622.25];
+
+    for (let i = 0; i < notes.length; i++) {
+      const start = now + i * 0.15;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(notes[i], start);
+      osc.frequency.exponentialRampToValueAtTime(notes[i] * 1.18, start + 0.22);
+
+      gain.gain.setValueAtTime(0.22, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + 0.26);
+    }
+  }
+
+  /**
+   * Shimmering Mythic Contraband Crate / Relic pickup arpeggio chime.
+   */
+  playContrabandLoot(isMythic = true) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const out = this._outputNode();
+    const chord = isMythic ? [523.25, 659.25, 783.99, 1046.5] : [440, 554.37, 659.25];
+
+    for (let i = 0; i < chord.length; i++) {
+      const start = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(chord[i], start);
+      gain.gain.setValueAtTime(0.18, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + 0.29);
+    }
+  }
+
+  /**
+   * Double-or-Nothing Protocol Omega Extraction Wager sub-brass lock horn.
+   */
+  playOmegaWager() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const out = this._outputNode();
+
+    const horn = ctx.createOscillator();
+    const gain = ctx.createGain();
+    horn.type = 'sawtooth';
+    horn.frequency.setValueAtTime(110, now);
+    horn.frequency.linearRampToValueAtTime(220, now + 0.45);
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    horn.connect(gain);
+    gain.connect(out);
+    horn.start(now);
+    horn.stop(now + 0.56);
+  }
+
+  /**
    * Cassette-futurist titanium tactical switch blip.
    */
   playUiClick() {
@@ -443,17 +719,11 @@ export class TacticalAudioEngine {
     osc.stop(now + 0.032);
   }
 
-  /**
-   * Adjusts dynamic combat audio intensity scalar (0..1).
-   */
   setCombatIntensity(level = 0) {
     this.combatIntensity = Math.max(0, Math.min(1, Number(level) || 0));
     return this.combatIntensity;
   }
 
-  /**
-   * Toggles mute cleanly without tearing down the WebAudio graph.
-   */
   setMuted(bool) {
     this.muted = Boolean(bool);
     if (this.ctx && this.masterGain) {

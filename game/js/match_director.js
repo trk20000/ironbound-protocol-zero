@@ -1,27 +1,28 @@
 /**
- * IRONBOUND: PROTOCOL ZERO — 3-Phase Match Loop & Endgame Raid Director
- * Implements Chapter 02 Section 1.7 & Chapter 03 Sections 1.1–1.4:
- * - Pacing Modes:
- *   - 'TACTICAL_FAST': 6-minute (360s) full 3-phase run default for instant intense action
- *   - 'SIMULATION_26M': Authentic 26-minute (1,560s) GDD 3-Phase Contested Drop clock
- * - Phase Lifecycle:
- *   - Phase 1: Recon & Orbital Insertion (light drones/Goliath only; sub-relay decryption)
- *   - Phase 2: Sector Control & Mechanized Escalation (Heavy Drop Lane Green; ZPC Vaults & Apex Boss)
- *   - Phase 3: Protocol Zero Collapse & Contested Extraction (shrinking orbital storm + extraction hold)
- *   - Raid Mode ('zerocore'): Encounter 1 (Kessler Gauntlet) -> Encounter 2 (Twin Conduit Sync) ->
- *     Encounter 3 (3-Phase Boss ARCHON-ZERO + 120s Reactor Collapse Escape Run)
- * - Reward & Insurance Economy:
- *   - Victory ('EXTRACTED' / 'RAID_CLEARED'): 100% extracted ZPC + Salvage Scrap (+35% intact mech bonus)
- *     + Aegis Credits (respecting 350 AC/week cap) + War Medals + Match XP + Protocol Trials Ranked SR delta
- *   - Defeat ('SQUAD_WIPED'): 35% Blackbox Scrap Insurance on Salvage Scrap, 0 physical ZPC, Match XP & AC uplink.
+ * IRONBOUND: PROTOCOL ZERO v2.0 — 3-Phase Match Loop, Unpredictable Black-Swan Anomaly Director,
+ * Double-or-Nothing Protocol Omega Extraction Wager & VIP Vanguard Prime Reward Engine.
  */
 
-import { GAME_CONFIG } from './constants.js';
+import {
+  GAME_CONFIG,
+  ANOMALIES,
+  ANOMALY_LIST,
+  TEMP_WEAPONS,
+  TEMP_WEAPON_LIST
+} from './constants.js';
 import { STAGES } from './stages.js';
 
 const BLACKBOX_INSURANCE_RATE = (GAME_CONFIG && typeof GAME_CONFIG.blackboxInsuranceRate === 'number')
   ? GAME_CONFIG.blackboxInsuranceRate
   : 0.35;
+
+const VIP_BLACKBOX_INSURANCE_RATE = (GAME_CONFIG && typeof GAME_CONFIG.vipBlackboxInsuranceRate === 'number')
+  ? GAME_CONFIG.vipBlackboxInsuranceRate
+  : 0.50;
+
+const OMEGA_WAGER_MULTIPLIER = (GAME_CONFIG && typeof GAME_CONFIG.omegaWagerMultiplier === 'number')
+  ? GAME_CONFIG.omegaWagerMultiplier
+  : 2.5;
 
 const WEEKLY_AC_CAP = (GAME_CONFIG && typeof GAME_CONFIG.weeklyAcCap === 'number')
   ? GAME_CONFIG.weeklyAcCap
@@ -31,7 +32,7 @@ export const PACE_CONFIGS = {
   TACTICAL_FAST: {
     id: 'TACTICAL_FAST',
     label: '6-Min Tactical Fast',
-    phaseDurations: { 1: 90, 2: 150, 3: 120 }, // 360s = 6:00 total
+    phaseDurations: { 1: 90, 2: 150, 3: 120 },
     extractionHoldSec: 18,
     raidTargetDurationSec: 540,
     raidEscapeHoldSec: 6
@@ -39,7 +40,7 @@ export const PACE_CONFIGS = {
   SIMULATION_26M: {
     id: 'SIMULATION_26M',
     label: '26-Min Full GDD Simulation',
-    phaseDurations: { 1: 420, 2: 720, 3: 420 }, // 1560s = 26:00 (00-07, 07-19, 19-26)
+    phaseDurations: { 1: 420, 2: 720, 3: 420 },
     extractionHoldSec: 75,
     raidTargetDurationSec: 2400,
     raidEscapeHoldSec: 12
@@ -60,11 +61,8 @@ export const RAID_ENCOUNTER_TITLES = {
 
 function emitDirectorEvent(events, payload) {
   if (!payload) return;
-  if (Array.isArray(events)) {
-    events.push(payload);
-  } else if (typeof events === 'function') {
-    events(payload);
-  }
+  if (Array.isArray(events)) events.push(payload);
+  else if (typeof events === 'function') events(payload);
 }
 
 function normalizeSquadList(playerSquad) {
@@ -89,6 +87,7 @@ export class MatchDirector {
     this.stageId = 'tartarus';
     this.mode = 'PVPVE';
     this.rankedMode = Boolean(options.rankedMode);
+    this.isVipPrime = Boolean(options.isVipPrime || options.vipActive);
     this.currentRankSR = typeof options.currentRankSR === 'number' ? options.currentRankSR : 1200;
     this.weeklyEarnedAC = typeof options.weeklyEarnedAC === 'number' ? options.weeklyEarnedAC : 0;
 
@@ -119,6 +118,14 @@ export class MatchDirector {
     this.extractionActive = false;
     this.activeExtractionZoneId = null;
 
+    // v2.0 Unpredictable Black-Swan Anomaly & Protocol Omega Wager state
+    this.scheduledAnomalies = [];
+    this.activeAnomalies = [];
+    this.triggeredAnomalies = [];
+    this.omegaWagerActive = false;
+    this.omegaWagerAvailable = false;
+    this.swarmFrenzyMultiplier = 1.0;
+
     this.heavyDropLaneGreen = false;
     this.bossSpawned = false;
     this.matchOutcome = null;
@@ -141,15 +148,53 @@ export class MatchDirector {
       scrapCollected: 0,
       aegisCreditsFound: 0,
       warMedalsFound: 0,
+      contrabandLooted: 0,
+      relicsUnlocked: [],
       intactMechExtracted: false,
       combosTriggered: 0,
       raidEncountersCleared: 0,
-      phaseReached: 1
+      phaseReached: 1,
+      omegaWagerWon: false
     };
   }
 
   /**
-   * Initializes or restarts a match on `stageId` ('tartarus' | 'cosmodrome' | 'helios' | 'aegis' | 'zerocore')
+   * Rolls 2 non-repeating Mid-Match Black-Swan Anomalies (or applies VIP Custom Lobby overrides)
+   */
+  _rollMatchAnomalies(options = {}) {
+    const midMatchPool = (ANOMALY_LIST || Object.values(ANOMALIES || {}))
+      .map((a) => a.id)
+      .filter((id) => id !== 'OMEGA_EXTRACTION_WAGER');
+
+    const picked = [];
+    const forced = Array.isArray(options.forcedAnomalies)
+      ? options.forcedAnomalies
+      : (options.customAnomaly && options.customAnomaly !== 'RANDOM' ? [options.customAnomaly] : []);
+
+    for (const id of forced) {
+      if (id && ANOMALIES && ANOMALIES[id] && !picked.includes(id)) {
+        picked.push(id);
+      }
+    }
+
+    const available = midMatchPool.filter((id) => !picked.includes(id));
+    while (picked.length < 2 && available.length > 0) {
+      const idx = Math.floor(Math.random() * available.length);
+      picked.push(available.splice(idx, 1)[0]);
+    }
+
+    const t1 = Math.round(this.totalMatchDurationSec * 0.28);
+    const t2 = Math.round(this.totalMatchDurationSec * 0.58);
+
+    return picked.slice(0, 2).map((id, i) => ({
+      id,
+      triggerAtSec: i === 0 ? t1 : t2,
+      triggered: false
+    }));
+  }
+
+  /**
+   * Initializes or restarts a match on any of the 12 stages
    */
   startMatch(stageId = 'tartarus', options = {}) {
     const cleanId = String(stageId || 'tartarus').toLowerCase();
@@ -158,15 +203,11 @@ export class MatchDirector {
     if (options.paceMode === 'SIMULATION_26M' || options.paceMode === 'TACTICAL_FAST') {
       this.paceMode = options.paceMode;
     }
-    if (typeof options.rankedMode === 'boolean') {
-      this.rankedMode = options.rankedMode;
-    }
-    if (typeof options.currentRankSR === 'number') {
-      this.currentRankSR = options.currentRankSR;
-    }
-    if (typeof options.weeklyEarnedAC === 'number') {
-      this.weeklyEarnedAC = options.weeklyEarnedAC;
-    }
+    if (typeof options.rankedMode === 'boolean') this.rankedMode = options.rankedMode;
+    if (typeof options.isVipPrime === 'boolean') this.isVipPrime = options.isVipPrime;
+    else if (typeof options.vipActive === 'boolean') this.isVipPrime = options.vipActive;
+    if (typeof options.currentRankSR === 'number') this.currentRankSR = options.currentRankSR;
+    if (typeof options.weeklyEarnedAC === 'number') this.weeklyEarnedAC = options.weeklyEarnedAC;
 
     const pace = PACE_CONFIGS[this.paceMode];
     this.stageId = stageMeta.id;
@@ -184,7 +225,7 @@ export class MatchDirector {
       this.phaseName = RAID_ENCOUNTER_TITLES[1];
       this.totalMatchDurationSec = pace.raidTargetDurationSec;
       this.phaseRemainingSec = Math.round(pace.raidTargetDurationSec / 3);
-      this.heavyDropLaneGreen = true; // Combined-arms convoy active from Encounter 1 in Zero Core Raid
+      this.heavyDropLaneGreen = true;
       this.extractionHoldDurationSec = pace.raidEscapeHoldSec;
     } else {
       this.phaseName = PHASE_TITLES[1];
@@ -212,6 +253,13 @@ export class MatchDirector {
     this.extractionActive = false;
     this.activeExtractionZoneId = null;
 
+    this.omegaWagerActive = false;
+    this.omegaWagerAvailable = false;
+    this.swarmFrenzyMultiplier = 1.0;
+    this.activeAnomalies = [];
+    this.triggeredAnomalies = [];
+    this.scheduledAnomalies = this._rollMatchAnomalies(options);
+
     this.bossSpawned = false;
     this.matchOutcome = null;
     this.lastRewards = null;
@@ -222,12 +270,261 @@ export class MatchDirector {
   }
 
   /**
-   * Advances the 3-Phase Match Loop / 3-Encounter Raid State Machine
+   * Triggers one of the 8 Mid-Match Black-Swan Twist Anomalies immediately
+   */
+  triggerAnomaly(anomalyId, world, playerSquad = [], enemyDirector = null, mechSystem = null, events = null) {
+    const spec = ANOMALIES && ANOMALIES[anomalyId];
+    if (!spec) return null;
+
+    const entry = {
+      id: spec.id,
+      code: spec.code,
+      name: spec.name,
+      headline: spec.headline,
+      accentColor: spec.accentColor,
+      durationSec: spec.durationSec || 45,
+      remainingSec: spec.durationSec || 45,
+      startedAtSec: this.elapsedSec,
+      active: true
+    };
+    this.activeAnomalies.push(entry);
+    if (!this.triggeredAnomalies.includes(spec.id)) {
+      this.triggeredAnomalies.push(spec.id);
+    }
+
+    const squad = normalizeSquadList(playerSquad);
+
+    switch (spec.id) {
+      case 'CONTRABAND_DROP': {
+        if (world && typeof world.spawnContrabandCrate === 'function') {
+          const zones = world.contrabandDropZones || [];
+          const zone = zones[this.triggeredAnomalies.length % Math.max(1, zones.length)]
+            || { x: world.width * 0.5, y: world.height * 0.35 };
+          const weapons = TEMP_WEAPON_LIST && TEMP_WEAPON_LIST.length > 0
+            ? TEMP_WEAPON_LIST
+            : Object.values(TEMP_WEAPONS || {});
+          const pick = weapons[Math.floor(Math.random() * Math.max(1, weapons.length))];
+          const crate = world.spawnContrabandCrate({
+            x: zone.x,
+            y: zone.y,
+            weaponId: pick ? pick.id : 'XR99_SINGULARITY',
+            scrapBonus: 150,
+            source: 'CONTRABAND_DROP'
+          });
+          entry.crateId = crate.id;
+          entry.x = crate.x;
+          entry.y = crate.y;
+        }
+        break;
+      }
+
+      case 'DOUBLE_AGENT_HVT': {
+        const sx = world ? Math.round(world.width * 0.72) : 1600;
+        const sy = world ? Math.round(world.height * 0.34) : 720;
+        if (enemyDirector && typeof enemyDirector.spawnKestrelSquad === 'function') {
+          enemyDirector.spawnKestrelSquad(99, sx, sy);
+        }
+        if (world && typeof world.spawnContrabandCrate === 'function') {
+          world.spawnContrabandCrate({
+            x: sx + 32,
+            y: sy,
+            type: 'MYTHIC_RELIC',
+            relicId: world.mythicRelicId || 'relic_double_agent_blueprint',
+            acBonus: 50,
+            scrapBonus: 200,
+            source: 'DOUBLE_AGENT_HVT'
+          });
+        }
+        entry.x = sx;
+        entry.y = sy;
+        break;
+      }
+
+      case 'GRAVITY_INVERSION': {
+        if (world) world.gravityModifier = 0.25;
+        for (const op of squad) {
+          if (op) {
+            op.inLowG = true;
+            op.gravityScale = 0.25;
+            op.lowGSpeedBoost = 1.32;
+          }
+        }
+        break;
+      }
+
+      case 'BLACKOUT_HUNT': {
+        if (world) {
+          world.anomalyVisibilityCapPx = 340;
+          world.blackoutAlpha = 0.52;
+        }
+        break;
+      }
+
+      case 'SWARM_FRENZY': {
+        this.swarmFrenzyMultiplier = 2.0;
+        if (mechSystem && typeof mechSystem.earnTWatts === 'function') {
+          mechSystem.earnTWatts('PLAYER', 150);
+        }
+        if (enemyDirector && typeof enemyDirector.spawnSwarmWave === 'function' && world) {
+          const anchor = (world.spawnPoints && world.spawnPoints.swarmWaves && world.spawnPoints.swarmWaves[0])
+            || { x: world.width * 0.5, y: 500 };
+          enemyDirector.spawnSwarmWave(anchor.x, anchor.y, Math.max(2, this.phase));
+        }
+        break;
+      }
+
+      case 'ROGUE_CONVOY': {
+        if (world && Array.isArray(world.hazards)) {
+          world.hazards.push({
+            id: `rogue_convoy_${Date.now()}`,
+            type: 'ROGUE_CONVOY_RIG',
+            name: 'Armored Syndicate Treasury Convoy',
+            x: 160,
+            y: Math.round(world.height * 0.26),
+            w: 240,
+            h: 64,
+            vx: 105,
+            hp: 6500,
+            maxHp: 6500,
+            armorTier: 4,
+            active: true,
+            destroyed: false
+          });
+        }
+        break;
+      }
+
+      case 'MYTHIC_CIPHER_VAULT': {
+        if (world && typeof world.unsealCipherVault === 'function') {
+          world.unsealCipherVault(events);
+        }
+        break;
+      }
+
+      case 'OMEGA_EXTRACTION_WAGER': {
+        this.omegaWagerAvailable = true;
+        if (mechSystem && typeof mechSystem.earnTWatts === 'function') {
+          mechSystem.earnTWatts('PLAYER', 100);
+        }
+        break;
+      }
+
+      default:
+        break;
+    }
+
+    emitDirectorEvent(events, {
+      type: 'ANOMALY_TRIGGERED',
+      anomalyId: spec.id,
+      code: spec.code,
+      name: spec.name,
+      headline: spec.headline,
+      durationSec: entry.durationSec,
+      accentColor: spec.accentColor,
+      message: `[BLACK-SWAN ANOMALY ${spec.code}]: ${spec.headline}`
+    });
+
+    return entry;
+  }
+
+  _tickAnomalies(dt, world, playerSquad, enemyDirector, mechSystem, events) {
+    // Check scheduled triggers
+    for (const sched of this.scheduledAnomalies) {
+      if (!sched.triggered && this.elapsedSec >= sched.triggerAtSec) {
+        sched.triggered = true;
+        this.triggerAnomaly(sched.id, world, playerSquad, enemyDirector, mechSystem, events);
+      }
+    }
+
+    // Tick active anomaly durations & restore world modifiers upon expiry
+    for (let i = this.activeAnomalies.length - 1; i >= 0; i--) {
+      const a = this.activeAnomalies[i];
+      a.remainingSec -= dt;
+      if (a.remainingSec <= 0) {
+        a.active = false;
+        this.activeAnomalies.splice(i, 1);
+
+        if (a.id === 'GRAVITY_INVERSION' && world) {
+          world.gravityModifier = world.baseGravityModifier ?? 1.0;
+        } else if (a.id === 'BLACKOUT_HUNT' && world) {
+          world.anomalyVisibilityCapPx = 3000;
+          world.blackoutAlpha = 0;
+        } else if (a.id === 'SWARM_FRENZY') {
+          this.swarmFrenzyMultiplier = 1.0;
+        }
+
+        emitDirectorEvent(events, {
+          type: 'ANOMALY_ENDED',
+          anomalyId: a.id,
+          name: a.name
+        });
+      }
+    }
+  }
+
+  /**
+   * Phase 3 "Double-or-Nothing Protocol Omega Extraction Wager" ([B] key)
+   * Resets extraction hold to 30s under Elite Hunter assault for 2.5x Scrap & War Medals,
+   * +1 Mythic Relic Shard, +1 Contraband Token, and +45 Ranked SR!
+   */
+  triggerOmegaWager(world = null, enemyDirector = null, events = null) {
+    if (this.matchOutcome !== null) {
+      return { ok: false, reason: 'MATCH_ALREADY_ENDED' };
+    }
+    if (this.omegaWagerActive) {
+      return { ok: false, reason: 'WAGER_ALREADY_ACTIVE' };
+    }
+    if (this.phase < 3 && !this.escapeRunActive) {
+      return { ok: false, reason: 'PHASE_3_REQUIRED' };
+    }
+
+    this.omegaWagerActive = true;
+    this.omegaWagerAvailable = false;
+    this.extractionHoldDurationSec = 30;
+    this.extractionElapsedSec = 0;
+    this.extractionTimer = 30;
+    this.extractionProgress = 0;
+    this.extractionActive = true;
+
+    if (world && Array.isArray(world.extractionZones)) {
+      for (const ez of world.extractionZones) {
+        ez.active = true;
+        ez.omegaWager = true;
+      }
+    }
+
+    // Spawn intense Elite Hunter assault wave around active extraction pad
+    if (enemyDirector && world && Array.isArray(world.extractionZones) && world.extractionZones[0]) {
+      const ez = world.extractionZones[0];
+      if (typeof enemyDirector.spawnSwarmWave === 'function') {
+        enemyDirector.spawnSwarmWave(ez.x + 220, ez.y + 120, 3);
+      }
+      if (typeof enemyDirector.spawnKestrelSquad === 'function') {
+        enemyDirector.spawnKestrelSquad(88, Math.max(120, ez.x - 240), Math.min(world.height - 120, ez.y + 160));
+      }
+    }
+
+    emitDirectorEvent(events, {
+      type: 'OMEGA_WAGER_TRIGGERED',
+      holdDurationSec: 30,
+      multiplier: OMEGA_WAGER_MULTIPLIER,
+      bonusSR: 45,
+      message: 'PROTOCOL OMEGA DOUBLE-OR-NOTHING WAGER ARMED! Survive 30s Elite Hunter siege for 2.5x Haul + Mythic Relic Shard!'
+    });
+
+    return {
+      ok: true,
+      holdDurationSec: 30,
+      multiplier: OMEGA_WAGER_MULTIPLIER,
+      bonusSR: 45
+    };
+  }
+
+  /**
+   * Advances the 3-Phase Match Loop / 3-Encounter Raid State Machine + Black-Swan Anomalies
    */
   update(dt, world, playerSquad, enemyDirector = null, mechSystem = null, events = null) {
-    if (this.matchOutcome !== null || dt <= 0) {
-      return this.matchOutcome;
-    }
+    if (this.matchOutcome !== null || dt <= 0) return this.matchOutcome;
 
     const squad = normalizeSquadList(playerSquad);
     const localEvents = [];
@@ -239,49 +536,34 @@ export class MatchDirector {
     this.elapsedSec += dt;
     this.phaseElapsedSec += dt;
 
-    // Gather all active entities for world hazard / relay / bunker simulation
-    const enemies = (enemyDirector && Array.isArray(enemyDirector.enemies))
-      ? enemyDirector.enemies
-      : [];
-    const rivalOps = (enemyDirector && Array.isArray(enemyDirector.rivalOperators))
-      ? enemyDirector.rivalOperators
-      : [];
-    const activeFrames = (mechSystem && Array.isArray(mechSystem.frames))
-      ? mechSystem.frames
-      : [];
+    const enemies = (enemyDirector && Array.isArray(enemyDirector.enemies)) ? enemyDirector.enemies : [];
+    const rivalOps = (enemyDirector && Array.isArray(enemyDirector.rivalOperators)) ? enemyDirector.rivalOperators : [];
+    const activeFrames = (mechSystem && Array.isArray(mechSystem.frames)) ? mechSystem.frames : [];
     const allEntities = [...squad, ...rivalOps, ...enemies, ...activeFrames];
 
-    // 1. Update World Dynamic Hazards, Sector T-Watt Relays, Encrypted AC Bunkers & ZPC Vaults
+    // 1. Update World Dynamic Hazards, Relays, Encrypted Bunkers & ZPC Vaults
     if (world) {
-      if (typeof world.updateHazards === 'function') {
-        world.updateHazards(dt, allEntities, relayEvent);
-      }
-      if (typeof world.updateRelays === 'function') {
-        world.updateRelays(dt, [...squad, ...rivalOps], mechSystem, relayEvent);
-      }
+      if (typeof world.updateHazards === 'function') world.updateHazards(dt, allEntities, relayEvent);
+      if (typeof world.updateRelays === 'function') world.updateRelays(dt, [...squad, ...rivalOps], mechSystem, relayEvent);
       if (typeof world.updateEncryptedBunkers === 'function') {
-        world.updateEncryptedBunkers(
-          dt,
-          squad,
-          this.weeklyEarnedAC + this.stats.aegisCreditsFound,
-          relayEvent
-        );
+        world.updateEncryptedBunkers(dt, squad, this.weeklyEarnedAC + this.stats.aegisCreditsFound, relayEvent);
       }
-      if (typeof world.updateZpcVaults === 'function') {
-        world.updateZpcVaults(dt, squad, this.phase, relayEvent);
-      }
+      if (typeof world.updateZpcVaults === 'function') world.updateZpcVaults(dt, squad, this.phase, relayEvent);
     }
 
-    // 2. Passive Orbital Collector T-Watt Generation (+25/min base, +40/min when holding relays)
+    // 2. Tick Mid-Match Unpredictable Black-Swan Anomalies
+    this._tickAnomalies(dt, world, squad, enemyDirector, mechSystem, relayEvent);
+
+    // 3. Passive Orbital Collector T-Watt Generation
     if (mechSystem && typeof mechSystem.earnTWatts === 'function') {
       const heldRelays = world && Array.isArray(world.tWattRelays)
         ? world.tWattRelays.filter((r) => String(r.ownerTeam || '').toUpperCase() === 'PLAYER').length
         : 0;
-      const perMinRate = heldRelays > 0 ? 40 : 25;
+      const perMinRate = (heldRelays > 0 ? 40 : 25) * this.swarmFrenzyMultiplier;
       mechSystem.earnTWatts('PLAYER', (perMinRate / 60) * dt);
     }
 
-    // 3. Digest world events into live match telemetry
+    // 4. Digest world events into live match telemetry
     for (const evt of localEvents) {
       if (evt.type === 'RELAY_CAPTURED' && (!evt.team || String(evt.team).toUpperCase() === 'PLAYER')) {
         this.stats.relaysCaptured += 1;
@@ -289,9 +571,7 @@ export class MatchDirector {
       } else if (evt.type === 'VAULT_BREACHED') {
         this.stats.vaultsBreached += 1;
         this.stats.scrapCollected += 140;
-        if (mechSystem && typeof mechSystem.earnTWatts === 'function') {
-          mechSystem.earnTWatts('PLAYER', 300);
-        }
+        if (mechSystem && typeof mechSystem.earnTWatts === 'function') mechSystem.earnTWatts('PLAYER', 300);
       } else if (evt.type === 'ZPC_EXTRACTED_FROM_VAULT' && (!evt.team || String(evt.team).toUpperCase() === 'PLAYER')) {
         this.stats.zpcCollected += 1;
       } else if (evt.type === 'BUNKER_OPENED') {
@@ -299,23 +579,29 @@ export class MatchDirector {
         this.stats.aegisCreditsFound += evt.acAwarded || 0;
         this.stats.warMedalsFound += evt.warMedalsAwarded || 0;
         this.stats.scrapCollected += evt.scrapAwarded || 0;
+      } else if (evt.type === 'CONTRABAND_LOOTED' && (!evt.team || String(evt.team).toUpperCase() === 'PLAYER')) {
+        this.stats.contrabandLooted += 1;
+        if (evt.acBonus) this.stats.aegisCreditsFound += evt.acBonus;
+        if (evt.warMedalsBonus) this.stats.warMedalsFound += evt.warMedalsBonus;
+        if (evt.relicId && !this.stats.relicsUnlocked.includes(evt.relicId)) {
+          this.stats.relicsUnlocked.push(evt.relicId);
+        }
       } else if (evt.type === 'ARCHON_ZERO_DEFEATED' || evt.type === 'MAGLEV_TRAIN_DISABLED') {
         this.stats.bossKills += 1;
         this.stats.zpcCollected += evt.zpcDropped || 2;
       }
     }
 
-    // 4. Mode-Specific Lifecycle Updates
+    // 5. Mode-Specific Lifecycle Updates
     if (this.mode === 'RAID') {
       this._updateRaidLoop(dt, world, squad, enemyDirector, mechSystem, relayEvent);
     } else {
       this._updatePvPvELoop(dt, world, squad, enemyDirector, mechSystem, relayEvent);
     }
 
-    // 5. Squad Wipe Check (only when squad array is populated and zero members remain standing)
+    // 6. Squad Wipe Check
     if (this.matchOutcome === null && squad.length > 0) {
-      const anyStanding = squad.some((op) => isOperatorStanding(op));
-      if (!anyStanding) {
+      if (!squad.some((op) => isOperatorStanding(op))) {
         this._concludeMatch('SQUAD_WIPED', squad, mechSystem, relayEvent);
       }
     }
@@ -328,14 +614,12 @@ export class MatchDirector {
     const pace = PACE_CONFIGS[this.paceMode];
     this.phaseRemainingSec = Math.max(0, this.phaseRemainingSec - dt);
 
-    // Phase Transitions: 1 -> 2 -> 3
     if (this.phase === 1 && this.phaseRemainingSec <= 0) {
       this._enterPvPvEPhase2(world, enemyDirector, relayEvent);
     } else if (this.phase === 2 && this.phaseRemainingSec <= 0) {
       this._enterPvPvEPhase3(world, relayEvent);
     }
 
-    // Phase 3 Protocol Zero Collapse Storm & Contested Extraction Hold
     if (this.phase === 3) {
       const p3Duration = pace.phaseDurations[3];
       const progress = Math.min(1, this.phaseElapsedSec / Math.max(1, p3Duration));
@@ -344,16 +628,11 @@ export class MatchDirector {
         this.minCollapseRadius,
         this.initialCollapseRadius - (this.initialCollapseRadius - this.minCollapseRadius) * progress
       );
-      // GDD 15 True DPS escalating to 40 True DPS outside collapse perimeter
       this.collapseDps = 15 + 25 * progress;
 
       for (const op of squad) {
         if (!op || op.alive === false || typeof op.x !== 'number') continue;
-        const distFromSafeCenter = Math.hypot(
-          op.x - this.collapseCenter.x,
-          op.y - this.collapseCenter.y
-        );
-        if (distFromSafeCenter > this.collapseRadius) {
+        if (Math.hypot(op.x - this.collapseCenter.x, op.y - this.collapseCenter.y) > this.collapseRadius) {
           if (typeof op.takeDamage === 'function') {
             op.takeDamage(this.collapseDps * dt, 5, 0, true, 'PROTOCOL_ZERO_COLLAPSE');
           } else if (typeof op.hp === 'number') {
@@ -365,10 +644,9 @@ export class MatchDirector {
 
       this._updateExtractionZones(dt, world, squad, mechSystem, 'EXTRACTED', relayEvent);
 
-      // Ring Termination if Phase 3 expires (allow short overtime only if actively boarding shuttle >75%)
       if (this.matchOutcome === null && this.phaseRemainingSec <= 0) {
-        const inOvertimeWindow = this.extractionActive && this.extractionProgress >= 0.75 &&
-          this.phaseElapsedSec < p3Duration + 12;
+        const inOvertimeWindow = (this.extractionActive && this.extractionProgress >= 0.75 || this.omegaWagerActive)
+          && this.phaseElapsedSec < p3Duration + 35;
         if (!inOvertimeWindow) {
           this._concludeMatch('SQUAD_WIPED', squad, mechSystem, relayEvent);
         }
@@ -404,7 +682,7 @@ export class MatchDirector {
       phaseName: this.phaseName,
       heavyDropLaneGreen: true,
       bossName: (STAGES[this.stageId] && STAGES[this.stageId].bossName) || 'Apex Mechanized Boss',
-      message: 'PHASE 2 — HEAVY DROP LANE GREEN: Vanguard Frames unlocked, Zero-Point Core Vaults unsealed, Apex Boss active!'
+      message: 'PHASE 2 — HEAVY DROP LANE GREEN: Vanguard Frames unlocked, ZPC Vaults unsealed, Apex Boss active!'
     });
   }
 
@@ -415,16 +693,11 @@ export class MatchDirector {
     this.phaseName = PHASE_TITLES[3];
     this.phaseElapsedSec = 0;
     this.phaseRemainingSec = pace.phaseDurations[3];
+    this.omegaWagerAvailable = true;
 
     if (world && Array.isArray(world.extractionZones) && world.extractionZones.length > 0) {
-      for (const ez of world.extractionZones) {
-        ez.active = true;
-      }
-      // Center shrinking Protocol Zero safe eye on primary extraction pad
-      this.collapseCenter = {
-        x: world.extractionZones[0].x,
-        y: world.extractionZones[0].y
-      };
+      for (const ez of world.extractionZones) ez.active = true;
+      this.collapseCenter = { x: world.extractionZones[0].x, y: world.extractionZones[0].y };
       this.collapseCenterX = this.collapseCenter.x;
       this.collapseCenterY = this.collapseCenter.y;
     }
@@ -435,85 +708,70 @@ export class MatchDirector {
       phaseName: this.phaseName,
       collapseRadius: this.collapseRadius,
       extractionHoldDurationSec: this.extractionHoldDurationSec,
-      message: 'PHASE 3 — PROTOCOL ZERO COLLAPSE: Outer sectors purging! Secure an Extraction Shuttle Pad!'
+      omegaWagerAvailable: true,
+      message: 'PHASE 3 — PROTOCOL ZERO COLLAPSE: Secure Extraction Pad! Press [B] for 2.5x Protocol Omega Wager!'
     });
   }
 
   _updateRaidLoop(dt, world, squad, enemyDirector, mechSystem, relayEvent) {
     const rs = world && world.raidState ? world.raidState : null;
+    if (!rs) return;
 
-    if (rs) {
-      if (rs.encounter !== this.raidEncounter) {
-        this.stats.raidEncountersCleared = Math.max(this.stats.raidEncountersCleared, rs.encounter - 1);
-        this.raidEncounter = rs.encounter;
-        this.phase = rs.encounter;
-        this.stats.phaseReached = rs.encounter;
-        this.phaseName = RAID_ENCOUNTER_TITLES[this.raidEncounter] || PHASE_TITLES[3];
-        this.phaseElapsedSec = 0;
+    if (rs.encounter !== this.raidEncounter) {
+      this.stats.raidEncountersCleared = Math.max(this.stats.raidEncountersCleared, rs.encounter - 1);
+      this.raidEncounter = rs.encounter;
+      this.phase = rs.encounter;
+      this.stats.phaseReached = rs.encounter;
+      this.phaseName = RAID_ENCOUNTER_TITLES[this.raidEncounter] || PHASE_TITLES[3];
+      this.phaseElapsedSec = 0;
 
-        if (this.raidEncounter === 3 && !this.bossSpawned) {
-          this.bossSpawned = true;
-          if (enemyDirector && typeof enemyDirector.spawnBoss === 'function') {
-            enemyDirector.spawnBoss('zerocore', world.bossSpawn);
-          }
+      if (this.raidEncounter === 3 && !this.bossSpawned) {
+        this.bossSpawned = true;
+        if (enemyDirector && typeof enemyDirector.spawnBoss === 'function') {
+          enemyDirector.spawnBoss('zerocore', world.bossSpawn);
         }
+      }
+      relayEvent({ type: 'PHASE_CHANGED', phase: this.phase, raidEncounter: this.raidEncounter, phaseName: this.phaseName });
+    }
 
-        relayEvent({
-          type: 'PHASE_CHANGED',
-          phase: this.phase,
-          raidEncounter: this.raidEncounter,
-          phaseName: this.phaseName
-        });
+    if (rs.escapeRunActive) {
+      if (!this.escapeRunActive) {
+        this.escapeRunActive = true;
+        this.omegaWagerAvailable = true;
+        this.stats.raidEncountersCleared = 3;
+        this.phaseName = 'PROTOCOL ZERO ESCAPE RUN — 120s REACTOR COLLAPSE';
+        if (world.extractionZones && world.extractionZones[0]) {
+          this.collapseCenter = { x: world.extractionZones[0].x, y: world.extractionZones[0].y };
+          this.collapseCenterX = this.collapseCenter.x;
+          this.collapseCenterY = this.collapseCenter.y;
+        }
       }
 
-      if (rs.escapeRunActive) {
-        if (!this.escapeRunActive) {
-          this.escapeRunActive = true;
-          this.stats.raidEncountersCleared = 3;
-          this.phaseName = 'PROTOCOL ZERO ESCAPE RUN — 120s REACTOR COLLAPSE';
-          if (world.extractionZones && world.extractionZones[0]) {
-            this.collapseCenter = {
-              x: world.extractionZones[0].x,
-              y: world.extractionZones[0].y
-            };
-            this.collapseCenterX = this.collapseCenter.x;
-            this.collapseCenterY = this.collapseCenter.y;
+      this.escapeRemainingSec = rs.escapeTimerSec;
+      this.phaseRemainingSec = rs.escapeTimerSec;
+
+      const collapseProgress = 1 - Math.max(0, Math.min(1, this.escapeRemainingSec / 120));
+      this.collapseRadius = Math.max(220, this.initialCollapseRadius * (1 - collapseProgress * 0.85));
+      this.collapseDps = 25 + 30 * collapseProgress;
+
+      for (const op of squad) {
+        if (!op || op.alive === false || typeof op.x !== 'number') continue;
+        if (Math.hypot(op.x - this.collapseCenter.x, op.y - this.collapseCenter.y) > this.collapseRadius) {
+          if (typeof op.takeDamage === 'function') op.takeDamage(this.collapseDps * dt, 5, 0, true, 'SINGULARITY_IMPLOSION');
+          else if (typeof op.hp === 'number') {
+            op.hp = Math.max(0, op.hp - this.collapseDps * dt);
+            if (op.hp <= 0) op.alive = false;
           }
         }
-
-        this.escapeRemainingSec = rs.escapeTimerSec;
-        this.phaseRemainingSec = rs.escapeTimerSec;
-
-        // Shrinking singularity implosion chasing squad toward West Launch Tube
-        const collapseProgress = 1 - Math.max(0, Math.min(1, this.escapeRemainingSec / 120));
-        this.collapseRadius = Math.max(
-          220,
-          this.initialCollapseRadius * (1 - collapseProgress * 0.85)
-        );
-        this.collapseDps = 25 + 30 * collapseProgress;
-
-        for (const op of squad) {
-          if (!op || op.alive === false || typeof op.x !== 'number') continue;
-          const dist = Math.hypot(op.x - this.collapseCenter.x, op.y - this.collapseCenter.y);
-          if (dist > this.collapseRadius) {
-            if (typeof op.takeDamage === 'function') {
-              op.takeDamage(this.collapseDps * dt, 5, 0, true, 'SINGULARITY_IMPLOSION');
-            } else if (typeof op.hp === 'number') {
-              op.hp = Math.max(0, op.hp - this.collapseDps * dt);
-              if (op.hp <= 0) op.alive = false;
-            }
-          }
-        }
-
-        this._updateExtractionZones(dt, world, squad, mechSystem, 'RAID_CLEARED', relayEvent);
-
-        if (this.matchOutcome === null && this.escapeRemainingSec <= 0) {
-          this._concludeMatch('SQUAD_WIPED', squad, mechSystem, relayEvent);
-        }
-      } else {
-        const perEncounterClock = Math.round(this.totalMatchDurationSec / 3);
-        this.phaseRemainingSec = Math.max(0, perEncounterClock - this.phaseElapsedSec);
       }
+
+      this._updateExtractionZones(dt, world, squad, mechSystem, 'RAID_CLEARED', relayEvent);
+      if (this.matchOutcome === null && this.escapeRemainingSec <= 0) {
+        this._concludeMatch('SQUAD_WIPED', squad, mechSystem, relayEvent);
+      }
+    } else {
+      const perEncounterClock = Math.round(this.totalMatchDurationSec / 3);
+      this.phaseRemainingSec = Math.max(0, perEncounterClock - this.phaseElapsedSec);
     }
   }
 
@@ -524,10 +782,7 @@ export class MatchDirector {
     let holdingZone = null;
     for (const ez of world.extractionZones) {
       if (!ez.active) continue;
-      const operatorsInside = standingSquad.filter(
-        (op) => Math.hypot(op.x - ez.x, op.y - ez.y) <= ez.radius
-      );
-      if (operatorsInside.length > 0) {
+      if (standingSquad.some((op) => Math.hypot(op.x - ez.x, op.y - ez.y) <= ez.radius)) {
         holdingZone = ez;
         break;
       }
@@ -541,30 +796,20 @@ export class MatchDirector {
           zoneId: holdingZone.id,
           zoneName: holdingZone.name,
           holdDurationSec: this.extractionHoldDurationSec,
-          message: `CRIMSON ALERT: Extraction Shuttle inbound to ${holdingZone.name} — hold perimeter for ${this.extractionHoldDurationSec}s!`
+          omegaWagerActive: this.omegaWagerActive
         });
       }
 
       this.extractionActive = true;
       this.activeExtractionZoneId = holdingZone.id;
-      this.extractionElapsedSec = Math.min(
-        this.extractionHoldDurationSec,
-        this.extractionElapsedSec + dt
-      );
-      this.extractionTimer = Math.max(
-        0,
-        Number((this.extractionHoldDurationSec - this.extractionElapsedSec).toFixed(2))
-      );
-      this.extractionProgress = Math.min(
-        1,
-        this.extractionElapsedSec / Math.max(1, this.extractionHoldDurationSec)
-      );
+      this.extractionElapsedSec = Math.min(this.extractionHoldDurationSec, this.extractionElapsedSec + dt);
+      this.extractionTimer = Math.max(0, Number((this.extractionHoldDurationSec - this.extractionElapsedSec).toFixed(2)));
+      this.extractionProgress = Math.min(1, this.extractionElapsedSec / Math.max(1, this.extractionHoldDurationSec));
       holdingZone.holdTimer = this.extractionTimer;
 
-      // Check if an intact allied Vanguard Frame is docked inside the extraction pad (+35% Engineering Bonus)
       if (mechSystem && Array.isArray(mechSystem.frames)) {
         const mechInZone = mechSystem.frames.some(
-          (f) => f && f.hp > 0 && (f.team === 'PLAYER' || !f.team) &&
+          (f) => f && f.hp > 0 && (!f.team || String(f.team).toUpperCase() === 'PLAYER') &&
             Math.hypot(f.x - holdingZone.x, f.y - holdingZone.y) <= holdingZone.radius + 45
         );
         if (mechInZone) this.stats.intactMechExtracted = true;
@@ -572,14 +817,12 @@ export class MatchDirector {
 
       if (this.extractionElapsedSec >= this.extractionHoldDurationSec) {
         holdingZone.completed = true;
+        if (this.omegaWagerActive) this.stats.omegaWagerWon = true;
         this._concludeMatch(successOutcome, squad, mechSystem, relayEvent);
       }
     } else if (this.extractionActive) {
-      // Decay hold progress slowly if pushed off pad, rather than instant hard reset
       this.extractionElapsedSec = Math.max(0, this.extractionElapsedSec - dt * 0.5);
-      this.extractionTimer = Number(
-        (this.extractionHoldDurationSec - this.extractionElapsedSec).toFixed(2)
-      );
+      this.extractionTimer = Number((this.extractionHoldDurationSec - this.extractionElapsedSec).toFixed(2));
       this.extractionProgress = this.extractionElapsedSec / Math.max(1, this.extractionHoldDurationSec);
       if (this.extractionElapsedSec <= 0) {
         this.extractionActive = false;
@@ -592,20 +835,21 @@ export class MatchDirector {
   _concludeMatch(outcome, squad, mechSystem, relayEvent) {
     this.matchOutcome = outcome;
     const aggregatedStats = this.collectSquadStats(squad, mechSystem);
-    this.lastRewards = this.computeMatchRewards(outcome, aggregatedStats);
+    this.lastRewards = this.computeMatchRewards(outcome, aggregatedStats, {
+      isVipPrime: this.isVipPrime,
+      omegaWagerActive: this.omegaWagerActive
+    });
 
-    relayEvent({
+    emitDirectorEvent(relayEvent, {
       type: 'MATCH_ENDED',
       outcome,
       stageId: this.stageId,
       elapsedSec: this.elapsedSec,
+      omegaWagerWon: Boolean(this.omegaWagerActive && outcome !== 'SQUAD_WIPED'),
       rewards: this.lastRewards
     });
   }
 
-  /**
-   * Collects physical ZPC, Salvage Scrap, Kills & Mech Extraction status across the 4-operator squad
-   */
   collectSquadStats(playerSquad = [], mechSystem = null) {
     const squad = normalizeSquadList(playerSquad);
     let carriedZpc = 0;
@@ -622,10 +866,9 @@ export class MatchDirector {
       squadKills += op.kills || 0;
     }
 
-    // Include Zero-Point Cores stored inside anchored MCV-9 Anvil internal shielded cargo racks
     if (mechSystem && Array.isArray(mechSystem.frames)) {
       for (const frame of mechSystem.frames) {
-        if (frame && frame.hp > 0 && (frame.team === 'PLAYER' || !frame.team)) {
+        if (frame && frame.hp > 0 && (!frame.team || String(frame.team).toUpperCase() === 'PLAYER')) {
           carriedZpc += frame.zpcStored || frame.cargoZpc || 0;
         }
       }
@@ -645,41 +888,44 @@ export class MatchDirector {
       relaysCaptured: this.stats.relaysCaptured,
       vaultsBreached: this.stats.vaultsBreached,
       bunkersOpened: this.stats.bunkersOpened,
+      contrabandLooted: this.stats.contrabandLooted,
+      relicsUnlocked: [...this.stats.relicsUnlocked],
       raidEncountersCleared: this.stats.raidEncountersCleared,
       intactMechExtracted: this.stats.intactMechExtracted,
+      omegaWagerActive: this.omegaWagerActive,
       fullSquadExtracted: squad.length >= 4 && standingCount === squad.length,
       elapsedSec: this.elapsedSec,
       weeklyEarnedAC: this.weeklyEarnedAC,
-      currentRankSR: this.currentRankSR
+      currentRankSR: this.currentRankSR,
+      isVipPrime: this.isVipPrime
     };
   }
 
   /**
-   * Computes deterministic post-match rewards:
-   * - On Victory ('EXTRACTED' | 'RAID_CLEARED'):
-   *   100% extracted Zero-Point Cores + 100% Salvage Scrap (+35% intact Vanguard Frame clamp bonus)
-   *   + earnable Aegis Credits (capped against 350 AC/week) + War Medals + Match XP + positive Ranked SR delta.
-   * - On Defeat ('SQUAD_WIPED'):
-   *   35% Blackbox Scrap Insurance on collected Salvage Scrap, 0 physical Zero-Point Cores,
-   *   100% earned Match XP & uplinked bunker Aegis Credits (within 350 AC/week cap), negative Ranked SR delta.
+   * Computes deterministic post-match rewards supporting:
+   * - 100% Extracted ZPC / Scrap / AC (350/wk cap) / War Medals / XP / SR on Victory
+   * - 35% Blackbox Scrap Insurance on SQUAD_WIPED (upgraded to 50% with `options.isVipPrime`)
+   * - VIP Vanguard Prime Pass: +25% XP & War Medals, 50% Blackbox Insurance (0 combat stat boost!)
+   * - Phase 3 Double-or-Nothing Protocol Omega Extraction Wager: 2.5x Scrap & War Medals,
+   *   +1 Mythic Relic Shard, +1 Contraband Token, +45 Ranked SR on victory (forfeits haul on wipe!)
    */
-  computeMatchRewards(outcome, stats = {}) {
+  computeMatchRewards(outcome, stats = {}, options = {}) {
     const resolvedOutcome = outcome || this.matchOutcome || 'SQUAD_WIPED';
     const isVictory = resolvedOutcome === 'EXTRACTED' || resolvedOutcome === 'RAID_CLEARED';
     const isRaid = resolvedOutcome === 'RAID_CLEARED' || stats.mode === 'RAID' || this.mode === 'RAID';
 
-    const rawZpc = Math.max(
-      0,
-      Number(stats.zeroPointCores ?? stats.zpc ?? stats.zpcCarried ?? stats.zpcCollected ?? 0)
+    const isVipPrime = Boolean(
+      options.isVipPrime ?? options.vipActive ?? stats.isVipPrime ?? stats.vipActive ?? this.isVipPrime
     );
-    const rawScrap = Math.max(
-      0,
-      Number(stats.salvageScrap ?? stats.scrap ?? stats.scrapCarried ?? stats.scrapCollected ?? 0)
+    const omegaWagerActive = Boolean(
+      options.omegaWagerActive ?? stats.omegaWagerActive ?? stats.omegaWagerWon ?? this.omegaWagerActive
     );
-    const rawAC = Math.max(
-      0,
-      Number(stats.aegisCredits ?? stats.ac ?? stats.aegisCreditsFound ?? 0)
-    );
+
+    const insuranceRate = isVipPrime ? VIP_BLACKBOX_INSURANCE_RATE : BLACKBOX_INSURANCE_RATE;
+
+    const rawZpc = Math.max(0, Number(stats.zeroPointCores ?? stats.zpc ?? stats.zpcCarried ?? stats.zpcCollected ?? 0));
+    const rawScrap = Math.max(0, Number(stats.salvageScrap ?? stats.scrap ?? stats.scrapCarried ?? stats.scrapCollected ?? 0));
+    const rawAC = Math.max(0, Number(stats.aegisCredits ?? stats.ac ?? stats.aegisCreditsFound ?? 0));
     const explicitMedals = stats.warMedals ?? stats.medals ?? stats.warMedalsFound;
     const kills = Math.max(0, Number(stats.kills ?? 0));
     const mechKills = Math.max(0, Number(stats.mechKills ?? 0));
@@ -697,42 +943,48 @@ export class MatchDirector {
     const priorWeeklyAC = Math.max(0, Number(stats.weeklyEarnedAC ?? this.weeklyEarnedAC ?? 0));
     const remainingWeeklyAcAllowance = Math.max(0, WEEKLY_AC_CAP - priorWeeklyAC);
 
-    // 1. Physical Zero-Point Cores (100% on live extraction/raid clear; 0 on squad wipe!)
+    // 1. Physical Zero-Point Cores (100% on live extraction/raid clear; 0 on squad wipe)
     const zeroPointCores = isVictory ? Math.floor(rawZpc) : 0;
 
-    // 2. Salvage Scrap (100% on victory, +35% Engineering Bonus if docking intact mech;
-    //    35% Blackbox Scrap Insurance on SQUAD_WIPED, avoiding IEEE-754 float precision drift)
+    // 2. Salvage Scrap (100% victory, +35% intact mech, 2.5x Omega Wager; 35% base / 50% VIP Blackbox Insurance on wipe; 0 if lost Omega Double-or-Nothing)
     let salvageScrap = 0;
     if (isVictory) {
-      const mechMultiplier = intactMech ? 1.35 : 1.0;
-      salvageScrap = Math.floor(Math.round(rawScrap * mechMultiplier * 10000) / 10000);
+      const mechMult = intactMech ? 1.35 : 1.0;
+      const wagerMult = omegaWagerActive ? OMEGA_WAGER_MULTIPLIER : 1.0;
+      salvageScrap = Math.floor(Math.round(rawScrap * mechMult * wagerMult * 10000) / 10000);
+    } else if (omegaWagerActive) {
+      salvageScrap = 0; // Double-or-Nothing wager lost!
     } else {
-      salvageScrap = Math.floor(Math.round(rawScrap * BLACKBOX_INSURANCE_RATE * 10000) / 10000);
+      salvageScrap = Math.floor(Math.round(rawScrap * insuranceRate * 10000) / 10000);
     }
 
-    // 3. Aegis Credits (Earnable Encrypted Bunker caches respecting 350 AC/week account cap)
+    // 3. Earnable Aegis Credits (capped against 350 AC/week)
     const aegisCredits = Math.min(Math.floor(rawAC), remainingWeeklyAcAllowance);
 
-    // 4. War Medals (100% extracted on victory; reduced consolation on wipe)
-    let warMedals = 0;
+    // 4. War Medals (2.5x Omega Wager + +25% VIP Prime Accelerator)
+    let baseMedals = 0;
     if (explicitMedals !== undefined && explicitMedals !== null) {
-      warMedals = isVictory
+      baseMedals = isVictory
         ? Math.floor(Number(explicitMedals))
-        : Math.floor(Math.round(Number(explicitMedals) * BLACKBOX_INSURANCE_RATE * 10000) / 10000);
+        : (omegaWagerActive ? 0 : Math.floor(Math.round(Number(explicitMedals) * insuranceRate * 10000) / 10000));
     } else {
       const baseVictoryMedals = isRaid ? 14 : 7 + Math.min(7, zeroPointCores * 2);
-      warMedals = isVictory ? baseVictoryMedals : 2;
+      baseMedals = isVictory ? baseVictoryMedals : (omegaWagerActive ? 0 : 2);
     }
+    const wagerMedalMult = isVictory && omegaWagerActive ? OMEGA_WAGER_MULTIPLIER : 1.0;
+    const vipMedalMult = isVipPrime ? 1.25 : 1.0;
+    const warMedals = Math.floor(Math.round(baseMedals * wagerMedalMult * vipMedalMult * 10000) / 10000);
 
-    // 5. Account & Role Mastery XP (100% retained even on wipe via Blackbox Telemetry Pod)
+    // 5. Account & Role Mastery XP (+25% VIP Prime Accelerator)
     const combatXp = kills * 85 + mechKills * 220 + bossKills * 550 + objectives * 160;
     const extractionXp = isVictory
       ? (isRaid ? 1800 : 850) + zeroPointCores * 320 + (intactMech ? 300 : 0)
       : 300;
-    const xp = Math.max(250, Math.round(combatXp + extractionXp));
+    const baseXp = Math.max(250, Math.round(combatXp + extractionXp));
+    const xp = Math.round(baseXp * (isVipPrime ? 1.25 : 1.0));
     const roleXp = Math.round(xp * 0.65);
 
-    // 6. Protocol Trials Ranked Skill Rating (SR) Delta (Chapter 03 Section 1.4 Formula)
+    // 6. Protocol Trials Ranked SR Delta (+45 bonus SR on won Protocol Omega Wager)
     const currentSR = Number(stats.currentRankSR ?? this.currentRankSR ?? 1200);
     const entryCost = this._computeRankedEntryCost(currentSR);
     const placementAndExtractScore = isVictory
@@ -742,12 +994,13 @@ export class MatchDirector {
     const objectiveScore = Math.min(22, objectives * 5);
     let srDelta = Math.round(placementAndExtractScore + combatScore + objectiveScore - entryCost);
     if (isVictory && srDelta < 15) srDelta = 15;
+    if (isVictory && omegaWagerActive) srDelta += 45;
     if (!isVictory && srDelta > -8) srDelta = -12;
 
-    // 7. Meridian Orbital War Map Regiment Sector Contribution Points
-    const regimentContribution = isVictory
-      ? (isRaid ? 45 : 18 + zeroPointCores * 6)
-      : 4;
+    // 7. Special v2.0 Rewards: Mythic Relic Shards & Contraband Prototype Requisition Tokens
+    const mythicRelicShards = (isVictory && omegaWagerActive ? 1 : 0) + (isVictory && bossKills > 0 ? 1 : 0);
+    const contrabandTokens = (isVictory && omegaWagerActive ? 1 : 0) + (isVictory && isRaid ? 1 : 0);
+    const regimentContribution = isVictory ? (isRaid ? 45 : 18 + zeroPointCores * 6) : 4;
 
     return {
       outcome: resolvedOutcome,
@@ -756,7 +1009,6 @@ export class MatchDirector {
       mode: isRaid ? 'RAID' : 'PVPVE',
       roleId: stats.roleId || 'COMMANDER',
 
-      // Canonical currency rewards + shorthand aliases for seamless peer integration
       zeroPointCores,
       zpc: zeroPointCores,
       salvageScrap,
@@ -772,8 +1024,17 @@ export class MatchDirector {
       rankedSRDelta: srDelta,
       regimentContribution,
 
-      blackboxInsuranceApplied: !isVictory,
-      insuranceRate: !isVictory ? BLACKBOX_INSURANCE_RATE : 1.0,
+      mythicRelicShards,
+      contrabandTokens,
+      relicsUnlocked: Array.isArray(stats.relicsUnlocked) ? [...stats.relicsUnlocked] : [],
+
+      blackboxInsuranceApplied: !isVictory && !omegaWagerActive,
+      insuranceRate: !isVictory ? (omegaWagerActive ? 0 : insuranceRate) : 1.0,
+      isVipPrime,
+      vipCombatStatBoost: 0,
+      omegaWagerActive,
+      omegaWagerWon: Boolean(isVictory && omegaWagerActive),
+      omegaWagerLost: Boolean(!isVictory && omegaWagerActive),
       lostZpcOnWipe: !isVictory ? Math.floor(rawZpc) : 0,
       intactMechBonusApplied: Boolean(isVictory && intactMech),
       weeklyAcCapRemaining: Math.max(0, remainingWeeklyAcAllowance - aegisCredits),
@@ -794,6 +1055,21 @@ export class MatchDirector {
 
   _buildObjectives(world) {
     const objectives = [];
+
+    // Surface active Black-Swan Anomalies at the top of objective HUD
+    for (const anom of this.activeAnomalies) {
+      objectives.push({
+        id: `anom_${anom.id}`,
+        title: `[ANOMALY] ${anom.name} (${Math.ceil(anom.remainingSec)}s)`,
+        description: anom.headline,
+        progress: 0,
+        target: 1,
+        completed: false,
+        x: anom.x || (world ? world.width * 0.5 : 1200),
+        y: anom.y || (world ? world.height * 0.5 : 1200),
+        priority: 'ANOMALY'
+      });
+    }
 
     if (this.mode === 'RAID') {
       const rs = world && world.raidState;
@@ -851,15 +1127,14 @@ export class MatchDirector {
       return objectives;
     }
 
-    // PvPvE 3-Phase Objectives
     if (this.phase === 1) {
       const captured = world && Array.isArray(world.tWattRelays)
-        ? world.tWattRelays.filter((r) => r.ownerTeam === 'PLAYER').length
+        ? world.tWattRelays.filter((r) => String(r.ownerTeam || '').toUpperCase() === 'PLAYER').length
         : this.stats.relaysCaptured;
       objectives.push({
         id: 'p1_relays',
         title: 'Capture Sector T-Watt Relays',
-        description: 'Decrypt Sub-Relays to bank 600–950 Squad T-Watts before Heavy Drop Lane opens.',
+        description: 'Decrypt Sub-Relays to bank Squad T-Watts before Heavy Drop Lane opens.',
         progress: captured,
         target: 2,
         completed: captured >= 2,
@@ -883,7 +1158,7 @@ export class MatchDirector {
       objectives.push({
         id: 'p2_apex_boss',
         title: `Eliminate ${STAGES[this.stageId] ? STAGES[this.stageId].bossName : 'Apex Boss'}`,
-        description: 'Destroy the sector Apex Iron Swarm threat for high-purity ZPC & chassis salvage.',
+        description: 'Destroy the sector Apex Boss for high-purity ZPC & Mythic Relic progress.',
         progress: this.stats.bossKills,
         target: 1,
         completed: this.stats.bossKills >= 1,
@@ -895,10 +1170,14 @@ export class MatchDirector {
       const ez = world && world.extractionZones && world.extractionZones[0];
       objectives.push({
         id: 'p3_extract',
-        title: this.extractionActive
-          ? `Hold Extraction Perimeter (${Math.ceil(this.extractionTimer)}s)`
-          : 'Call & Hold Extraction Drop-Ship',
-        description: 'Stay inside the safe Protocol Zero eye and hold the landing pad to extract 100% ZPC & Scrap.',
+        title: this.omegaWagerActive
+          ? `OMEGA WAGER (2.5x): Hold Extraction (${Math.ceil(this.extractionTimer)}s)`
+          : (this.extractionActive
+            ? `Hold Extraction Perimeter (${Math.ceil(this.extractionTimer)}s)`
+            : 'Call Extraction Drop-Ship ([B] Omega Wager)'),
+        description: this.omegaWagerActive
+          ? 'Double-or-Nothing active! Survive 30s Elite Hunter siege for 2.5x Scrap & Medals + Mythic Shard!'
+          : 'Hold the landing pad inside the safe eye — or press [B] to wager haul for 2.5x rewards!',
         progress: Number(this.extractionProgress.toFixed(2)),
         target: 1,
         completed: this.matchOutcome === 'EXTRACTED',
@@ -908,14 +1187,13 @@ export class MatchDirector {
       });
     }
 
-    // Optional Dual-Key Encrypted Orbital Bunker side objective across Phases 1–3
     if (world && Array.isArray(world.encryptedBunkers)) {
       const unopened = world.encryptedBunkers.find((b) => !b.opened);
       if (unopened) {
         objectives.push({
           id: 'opt_encrypted_bunker',
           title: 'Unseal Dual-Key Encrypted Orbital Bunker',
-          description: `Synchronize dual pads for +${unopened.acReward} earnable Aegis Credits (350 AC/week cap).`,
+          description: `Synchronize dual pads for +${unopened.acReward} earnable Aegis Credits (350 AC/wk cap).`,
           progress: this.stats.bunkersOpened,
           target: world.encryptedBunkers.length,
           completed: false,

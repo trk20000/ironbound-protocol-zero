@@ -1,10 +1,21 @@
 // ============================================================================
-// IRONBOUND: PROTOCOL ZERO — Playable Client Orchestrator, Command Hangar UI,
-// 60Hz Tactical Match Loop, WebSocket Co-op & Gemini Live A.E.G.I.S. Link
+// IRONBOUND: PROTOCOL ZERO v2.0 — Playable Client Orchestrator, Command Hangar,
+// 12-Stage Act I–III Selector, Volatile Contraband Armory, VIP Prime Pass,
+// 60Hz Tactical Loop, Spatial Audio, Flick Wheel & Gemini Live A.E.G.I.S. Link
 // Safe to import in both Browser ES Modules and headless Node.js >=20 tests.
 // ============================================================================
 
-import { PALETTE, GAME_CONFIG, ROLES, FRAMES, WEAPONS } from './constants.js';
+import {
+  PALETTE,
+  CVD_PALETTES,
+  GAME_CONFIG,
+  ROLES,
+  FRAMES,
+  WEAPONS,
+  STAGE_LIST,
+  TEMP_WEAPONS,
+  ANOMALIES,
+} from './constants.js';
 import { BallisticsSystem } from './ballistics.js';
 import { InputManager } from './input.js';
 import { TacticalAudioEngine } from './audio.js';
@@ -17,9 +28,17 @@ import {
   ProfileManager,
   ATTACHMENT_BENCH,
   HANGAR_MODULES,
+  MYTHIC_RELICS,
+  DAILY_TACTICAL_CONTRACTS,
   computeRankStateFromXp,
 } from './progression.js';
-import { WARBONDS, QUARTERMASTER_STORE, StoreManager } from './warbonds.js';
+import {
+  WARBONDS,
+  QUARTERMASTER_STORE,
+  VIP_PASS_CATALOG,
+  CONTRABAND_REQUISITIONS,
+  StoreManager,
+} from './warbonds.js';
 import { TacticalRenderer } from './renderer.js';
 
 const INFANTRY_WEAPON_IDS = [
@@ -30,6 +49,13 @@ const INFANTRY_WEAPON_IDS = [
   'LMG_SUPPRESSOR',
   'COIL_SNIPER',
   'ANTI_MECH_LAUNCHER',
+];
+
+const RADIAL_STRATAGEMS = [
+  'ORBITAL_STRIKE',
+  'SCAN_THREATS',
+  'DEPLOY_MECH',
+  'REROUTE_SHIELDS',
 ];
 
 function formatClock(seconds) {
@@ -48,12 +74,16 @@ export class IronboundGameClient {
     this.audio = new TacticalAudioEngine();
     this.input = new InputManager();
 
+    this.selectedActFilter = 0;
     this.selectedStageId = 'tartarus';
     this.selectedWarbondId = WARBONDS[0]?.id || 'wb_protocol_initiate';
+    this.selectedWarbondPage = 1;
     this.selectedWeaponId =
       ROLES?.[this.profile.selectedRole]?.primaryWeaponId || 'ASSAULT_RIFLE';
+    this.selectedVipAnomaly = 'RANDOM';
     this.paceMode = 'TACTICAL_FAST';
     this.aspectMode = 'desktop';
+    this.cvdMode = 'default';
     this.muted = false;
 
     this.serverOnline = false;
@@ -77,6 +107,8 @@ export class IronboundGameClient {
     this.matchDirector = null;
     this.renderer = null;
 
+    this.subGadgetIndex = 0;
+    this.aegisIdleTimer = 0;
     this.rollingCaptions = [
       { id: 'boot:aegis', text: '[A.E.G.I.S.]: Orbital telemetry linked. Press [T] or click a command.' },
     ];
@@ -86,6 +118,8 @@ export class IronboundGameClient {
     this._rafId = null;
     this._lastFrameMs = 0;
     this._accumulator = 0;
+    this._matchPurges = 0;
+    this._matchRodeos = 0;
 
     if (this.doc) {
       this._initDom();
@@ -103,13 +137,13 @@ export class IronboundGameClient {
   _initDom() {
     const gameCanvas = this._el('gameCanvas');
     const miniCanvas = this._el('minimapCanvas');
-    this.renderer = new TacticalRenderer(gameCanvas, miniCanvas, PALETTE);
+    this.renderer = new TacticalRenderer(gameCanvas, miniCanvas, PALETTE, CVD_PALETTES);
 
-    // Ensure starter resources feel generous and fun on brand-new profile
     if ((this.profile.matchHistory?.length || 0) === 0 && this.profile.currencies.salvageScrap === 0) {
       this.profile.currencies.salvageScrap = 1250;
       this.profile.currencies.zeroPointCores = 2;
       this.profile.currencies.warMedals = 25;
+      this.profile.contrabandTokens = Math.max(1, this.profile.contrabandTokens || 0);
       this.profileManager.save();
     }
 
@@ -144,7 +178,7 @@ export class IronboundGameClient {
     const srv = this._el('uiServerStatus');
     const aeg = this._el('uiAegisStatus');
     if (srv) {
-      srv.textContent = online ? 'SERVER: 60Hz ONLINE' : 'SERVER: LOCAL SOLO SIM';
+      srv.textContent = online ? 'SERVER: 60Hz HMAC ONLINE' : 'SERVER: LOCAL SOLO SIM';
       srv.className = online ? 'status-pill emerald' : 'status-pill';
     }
     if (aeg) {
@@ -153,10 +187,9 @@ export class IronboundGameClient {
   }
 
   // ==========================================================================
-  // HANGAR META-HUB UI BINDINGS & VIEWS
+  // HANGAR META-HUB UI BINDINGS & VIEWS (v2.0)
   // ==========================================================================
   _bindHangarEvents() {
-    // Navigation tabs
     this.doc.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.audio.playUiClick();
@@ -169,7 +202,18 @@ export class IronboundGameClient {
       });
     });
 
-    // Aspect ratio Desktop 16:9 vs Steam Deck 1280x800 (16:10)
+    // Act I-III Stage Filter Strip
+    this.doc.querySelectorAll('.act-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.audio.playUiClick();
+        this.selectedActFilter = Number(btn.getAttribute('data-act')) || 0;
+        this.doc.querySelectorAll('.act-filter-btn').forEach((b) =>
+          b.classList.toggle('amber', b === btn)
+        );
+        this._renderDeployTab();
+      });
+    });
+
     const btnAspect = this._el('btnAspectToggle');
     if (btnAspect) {
       btnAspect.addEventListener('click', () => {
@@ -181,15 +225,18 @@ export class IronboundGameClient {
       });
     }
 
-    // Colorblind CVD Mode
+    // Dynamic Colorblind CVD Mode (Syncs BOTH DOM CSS + 2D Canvas Renderer!)
     const selCvd = this._el('selCvdMode');
     if (selCvd) {
       selCvd.addEventListener('change', (e) => {
-        this.doc.body.setAttribute('data-cvd', e.target.value);
+        this.cvdMode = e.target.value;
+        this.doc.body.setAttribute('data-cvd', this.cvdMode);
+        if (this.renderer && typeof this.renderer.setCvdMode === 'function') {
+          this.renderer.setCvdMode(this.cvdMode);
+        }
       });
     }
 
-    // WebAudio Synth Mute
     const btnMute = this._el('btnAudioMute');
     if (btnMute) {
       btnMute.addEventListener('click', () => {
@@ -199,7 +246,6 @@ export class IronboundGameClient {
       });
     }
 
-    // Pace selector
     const selPace = this._el('selPaceMode');
     if (selPace) {
       selPace.addEventListener('change', (e) => {
@@ -207,7 +253,13 @@ export class IronboundGameClient {
       });
     }
 
-    // Launch Orbital Drop!
+    const selAnomaly = this._el('selVipAnomaly');
+    if (selAnomaly) {
+      selAnomaly.addEventListener('change', (e) => {
+        this.selectedVipAnomaly = e.target.value;
+      });
+    }
+
     const btnLaunch = this._el('btnLaunchDrop');
     if (btnLaunch) {
       btnLaunch.addEventListener('click', () => {
@@ -216,7 +268,6 @@ export class IronboundGameClient {
       });
     }
 
-    // Sandbox +1,000 AC Preview Top-Up
     const btnTopUp = this._el('btnSandboxTopUp');
     if (btnTopUp) {
       btnTopUp.addEventListener('click', () => {
@@ -245,6 +296,9 @@ export class IronboundGameClient {
     const p = this.profile;
     const rankState = computeRankStateFromXp(p.xp || 0);
     const tier = this.profileManager.getRankTier();
+    const isVip = typeof this.profileManager.isVipActive === 'function'
+      ? this.profileManager.isVipActive()
+      : Boolean(p.vipActive);
 
     const setTxt = (id, val) => {
       const el = this._el(id);
@@ -258,7 +312,10 @@ export class IronboundGameClient {
     setTxt('uiCurrZPC', String(p.currencies.zeroPointCores || 0));
     setTxt('uiCurrAC', (p.currencies.aegisCredits || 0).toLocaleString());
     setTxt('uiCurrWM', String(p.currencies.warMedals || 0));
+    setTxt('uiCurrCT', String(p.contrabandTokens || 0));
     setTxt('uiWeeklyAcCap', `${p.weeklyEarnedAC || 0} / 350 AC`);
+
+    this._el('uiVipCrown')?.classList.toggle('hidden', !isVip);
 
     const xpBar = this._el('uiXpBar');
     if (xpBar) {
@@ -272,8 +329,17 @@ export class IronboundGameClient {
     if (!grid) return;
     grid.innerHTML = '';
 
-    const stagesList = Object.values(STAGES);
-    for (const st of stagesList) {
+    const stageMetaById = new Map((STAGE_LIST || []).map((s) => [s.id, s]));
+    const allStages = Object.values(STAGES).map((st) => {
+      const meta = stageMetaById.get(st.id) || {};
+      return { ...meta, ...st, act: st.act || meta.act || 1 };
+    });
+
+    const filtered = this.selectedActFilter > 0
+      ? allStages.filter((s) => s.act === this.selectedActFilter)
+      : allStages;
+
+    for (const st of filtered) {
       const card = this.doc.createElement('button');
       card.type = 'button';
       card.className = `stage-card${st.id === this.selectedStageId ? ' selected' : ''}`;
@@ -281,10 +347,10 @@ export class IronboundGameClient {
       card.innerHTML = `
         <div class="card-title-row">
           <span>${st.name}</span>
-          <span class="status-pill ${isRaid ? 'amber' : 'cyan'} mono">${st.mode}</span>
+          <span class="status-pill ${isRaid ? 'amber' : 'cyan'} mono">ACT ${st.act} // ${st.mode}</span>
         </div>
-        <div class="muted" style="font-size:0.78rem;">${st.subtitle || ''}</div>
-        <div class="mono crimson-text" style="font-size:0.73rem;">APEX THREAT: ${st.bossName}</div>
+        <div class="muted" style="font-size:0.74rem;">${st.subtitle || ''}</div>
+        <div class="mono crimson-text" style="font-size:0.71rem;">BOSS: ${st.bossName}</div>
       `;
       card.addEventListener('click', () => {
         this.audio.playUiClick();
@@ -299,6 +365,11 @@ export class IronboundGameClient {
     const frameKey = this.profile.equippedFrame || 'BULWARK';
     const weaponObj = WEAPONS[this.selectedWeaponId] || Object.values(WEAPONS)[0];
     const aiRoles = ['BREACHER', 'ENGINEER', 'RECON', 'COMMANDER'].filter((r) => r !== roleKey);
+    const isVip = typeof this.profileManager.isVipActive === 'function' && this.profileManager.isVipActive();
+
+    const armedContra = (this.profile.contrabandLocker || []).find(
+      (c) => c.instanceId === this.profile.equippedContrabandId
+    );
 
     const setTxt = (id, val) => {
       const el = this._el(id);
@@ -307,12 +378,31 @@ export class IronboundGameClient {
     setTxt('briefModeBadge', activeStage.mode === 'RAID' ? '3-ENCOUNTER CO-OP RAID' : '4V4V4VE EXTRACTION');
     setTxt('briefStageTitle', activeStage.name);
     setTxt('briefStageSub', activeStage.subtitle || '');
-    setTxt('briefHazards', (activeStage.hazardsDesc || '').slice(0, 95));
+    setTxt('briefHazards', (activeStage.hazardsDesc || '').slice(0, 105));
     setTxt('briefBoss', activeStage.bossName);
+    setTxt(
+      'briefInsuranceLabel',
+      isVip
+        ? '50% VIP Prime Blackbox Salvage + 25% XP/Medals'
+        : '35% Blackbox Salvage Retained (VIP Prime = 50%)'
+    );
     setTxt('deployRoleLabel', ROLES[roleKey]?.name || roleKey);
     setTxt('deployWeaponLabel', weaponObj?.name || this.selectedWeaponId);
+    setTxt(
+      'deployContrabandLabel',
+      armedContra ? `★ ${armedContra.name || armedContra.weaponId} (${armedContra.durabilityShots} SHOTS)` : 'NONE (LOOT IN-MATCH [G])'
+    );
     setTxt('deployFrameLabel', FRAME_SPECS[frameKey]?.name || frameKey);
     setTxt('deploySquadList', aiRoles.join(', '));
+
+    const selAnom = this._el('selVipAnomaly');
+    if (selAnom) {
+      const unlockedCustom = isVip || Boolean(this.profile.customAnomalyUnlocked);
+      selAnom.disabled = false;
+      selAnom.title = unlockedCustom
+        ? 'VIP Prime Host: Force any Black-Swan Anomaly or roll 2 random twists'
+        : 'Unlock Vanguard Prime VIP Pass to host custom forced Anomalies (Random active)';
+    }
   }
 
   _renderLoadoutTab() {
@@ -320,6 +410,8 @@ export class IronboundGameClient {
     const wpnBox = this._el('weaponSelectContainer');
     const attBox = this._el('attachmentSlotsContainer');
     const statsBox = this._el('weaponStatsReadout');
+    const lockerBox = this._el('contrabandLockerContainer');
+    const catalogBox = this._el('contrabandCatalogContainer');
     if (!roleBox || !wpnBox || !attBox || !statsBox) return;
 
     // 1. Roles
@@ -331,16 +423,13 @@ export class IronboundGameClient {
       const btn = this.doc.createElement('button');
       btn.type = 'button';
       btn.className = `item-card${sel ? ' selected' : ''}`;
-      const qName = r.abilities?.q?.name || 'Tactical Q';
-      const eName = r.abilities?.e?.name || 'Support E';
-      const uName = r.abilities?.ultimate?.name || 'Ultimate';
       btn.innerHTML = `
         <div class="card-title-row">
           <span>${r.name}</span>
-          <span class="mono amber-text" style="font-size:0.72rem;">LV.${roleLv} // TIER-${r.frontArmorTier} ARMOR</span>
+          <span class="mono amber-text" style="font-size:0.7rem;">LV.${roleLv} // T${r.frontArmorTier}</span>
         </div>
-        <div class="muted" style="font-size:0.76rem;">${r.title || ''} — HP ${r.hp}</div>
-        <div class="mono cyan-text" style="font-size:0.71rem;">[Q] ${qName} · [E] ${eName} · [X] ${uName}</div>
+        <div class="muted" style="font-size:0.73rem;">${r.title || ''} — HP ${r.hp}</div>
+        <div class="mono cyan-text" style="font-size:0.68rem;">[Q] ${r.abilities?.q?.name || 'Q'} · [E] ${r.abilities?.e?.name || 'E'}</div>
       `;
       btn.addEventListener('click', () => {
         this.audio.playUiClick();
@@ -354,7 +443,7 @@ export class IronboundGameClient {
       roleBox.appendChild(btn);
     }
 
-    // 2. Weapons
+    // 2. Base Armory Weapons
     wpnBox.innerHTML = '';
     for (const wId of INFANTRY_WEAPON_IDS) {
       const w = WEAPONS[wId];
@@ -366,9 +455,9 @@ export class IronboundGameClient {
       btn.innerHTML = `
         <div class="card-title-row">
           <span>${w.name}</span>
-          <span class="mono cyan-text" style="font-size:0.72rem;">AP${w.ap} // ${w.rpm} RPM</span>
+          <span class="mono cyan-text" style="font-size:0.7rem;">AP${w.ap} // ${w.rpm}</span>
         </div>
-        <div class="mono muted" style="font-size:0.72rem;">DMG: ${w.damage} · MAG: ${w.magSize} · HEAT/SHOT: ${w.heatPerShot}</div>
+        <div class="mono muted" style="font-size:0.7rem;">DMG ${w.damage} · MAG ${w.magSize} · HEAT ${w.heatPerShot}</div>
       `;
       btn.addEventListener('click', () => {
         this.audio.playUiClick();
@@ -379,15 +468,13 @@ export class IronboundGameClient {
       wpnBox.appendChild(btn);
     }
 
-    // 3. Effective Stats & Zero-Sum Attachments
+    // 3. Zero-Sum Attachment Bench
     const baseWpn = WEAPONS[this.selectedWeaponId] || WEAPONS.ASSAULT_RIFLE;
     const eff = this.profileManager.getEffectiveWeaponStats(baseWpn) || baseWpn;
     statsBox.innerHTML = `
-      <div class="stat-line"><span>INVARIANT DPS (0% P2W INFLATION):</span> <strong class="emerald-text">${eff.effectiveDps || eff.damage} DPS (AP${eff.ap})</strong></div>
-      <div class="stat-line"><span>EFFECTIVE RANGE:</span> <strong>${Math.round((eff.rangePx || 600) / 10)}m (0–25m Hitscan)</strong></div>
-      <div class="stat-line"><span>MUZZLE VELOCITY:</span> <strong>${Math.round((eff.projectileSpeed || 780) / 10)} m/s</strong></div>
-      <div class="stat-line"><span>MAGAZINE / RELOAD:</span> <strong>${eff.magSize} RDS / ${eff.reloadSec}s</strong></div>
-      <div class="stat-line"><span>HEAT PER SHOT:</span> <strong class="amber-text">${eff.heatPerShot}%</strong></div>
+      <div class="stat-line"><span>INVARIANT DPS:</span> <strong class="emerald-text">${eff.effectiveDps || eff.damage} (0% P2W)</strong></div>
+      <div class="stat-line"><span>RANGE / VELOCITY:</span> <strong>${Math.round((eff.rangePx || 600) / 10)}m / ${Math.round((eff.projectileSpeed || 780) / 10)}m/s</strong></div>
+      <div class="stat-line"><span>MAG / HEAT:</span> <strong class="amber-text">${eff.magSize} RDS / ${eff.heatPerShot}%</strong></div>
     `;
 
     attBox.innerHTML = '';
@@ -400,21 +487,74 @@ export class IronboundGameClient {
       card.innerHTML = `
         <div class="card-title-row">
           <span>${att.name}</span>
-          <span class="mono amber-text" style="font-size:0.68rem;">[${att.slot.toUpperCase()}] ${isEquipped ? 'EQUIPPED' : 'EQUIP'}</span>
+          <span class="mono amber-text" style="font-size:0.66rem;">[${att.slot.toUpperCase()}] ${isEquipped ? 'ON' : 'EQUIP'}</span>
         </div>
-        <div class="emerald-text" style="font-size:0.72rem;">+ ${att.upside}</div>
-        <div class="crimson-text" style="font-size:0.72rem;">- ${att.downside}</div>
+        <div class="emerald-text" style="font-size:0.69rem;">+ ${att.upside}</div>
+        <div class="crimson-text" style="font-size:0.69rem;">- ${att.downside}</div>
       `;
       card.addEventListener('click', () => {
         this.audio.playUiClick();
-        if (isEquipped) {
-          this.profileManager.equipAttachment(baseWpn.id, att.slot, 'none');
-        } else {
-          this.profileManager.equipAttachment(baseWpn.id, att.slot, att.id);
-        }
+        this.profileManager.equipAttachment(baseWpn.id, att.slot, isEquipped ? 'none' : att.id);
         this._renderLoadoutTab();
       });
       attBox.appendChild(card);
+    }
+
+    // 4. Volatile Contraband Prototype Locker & Requisition Catalog
+    if (lockerBox && catalogBox) {
+      const locker = this.profile.contrabandLocker || [];
+      lockerBox.innerHTML = '';
+      if (locker.length === 0) {
+        lockerBox.innerHTML = `<div class="muted mono" style="font-size:0.72rem;">Locker empty — requisition below or steal from enemy HVTs in-match [G]!</div>`;
+      } else {
+        for (const item of locker) {
+          const armed = this.profile.equippedContrabandId === item.instanceId;
+          const card = this.doc.createElement('button');
+          card.type = 'button';
+          card.className = `item-card${armed ? ' selected-violet' : ''}`;
+          card.innerHTML = `
+            <div class="card-title-row">
+              <span class="violet-text">★ ${item.name || item.weaponId}</span>
+              <span class="mono ${armed ? 'emerald-text' : 'violet-text'}" style="font-size:0.68rem;">${armed ? 'ARMED FOR DROP' : 'EQUIP'}</span>
+            </div>
+            <div class="mono muted" style="font-size:0.69rem;">${item.durabilityShots} SHOTS // ${item.burnInSeconds || 90}s BURN-IN // FULL-LOOT</div>
+          `;
+          card.addEventListener('click', () => {
+            this.audio.playUiClick();
+            if (armed) {
+              this.profile.equippedContrabandId = null;
+              this.profileManager.save();
+            } else {
+              this.profileManager.equipContrabandForSortie(item.instanceId);
+            }
+            this.refreshAllHangarViews();
+          });
+          lockerBox.appendChild(card);
+        }
+      }
+
+      catalogBox.innerHTML = '';
+      for (const tw of Object.values(TEMP_WEAPONS || {})) {
+        const btn = this.doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item-card';
+        btn.innerHTML = `
+          <div class="card-title-row">
+            <span>${tw.name}</span>
+            <span class="mono violet-text" style="font-size:0.66rem;">REQUISITION</span>
+          </div>
+          <div class="mono muted" style="font-size:0.68rem;">${tw.durabilityShots} RDS · ${tw.burnInSeconds}s · ${tw.specialBehavior}</div>
+        `;
+        btn.addEventListener('click', () => {
+          this.audio.playUiClick();
+          const res = this.profileManager.requisitionContrabandWeapon(tw.id);
+          if (res?.ok && res.entry?.instanceId) {
+            this.profileManager.equipContrabandForSortie(res.entry.instanceId);
+          }
+          this.refreshAllHangarViews();
+        });
+        catalogBox.appendChild(btn);
+      }
     }
   }
 
@@ -464,26 +604,36 @@ export class IronboundGameClient {
       <div><span>CHASSIS CLEARANCE:</span> <strong>${spec.heightMeters}m (${spec.vaultRestricted ? 'Exterior Siege Lane' : 'CQB Vault Cleared'})</strong></div>
     `;
 
-    // Chassis Skins
-    const skins = ['Standard Issue', 'Obsidian Bastion', 'Tartarus Slag-Corps', 'Orbital Grey'];
+    // Enforce Cosmetic Ownership via profileManager.ownsCosmetic(skinId)!
+    const skinCatalog = [
+      { id: 'standard_issue', label: 'Standard Issue', free: true },
+      { id: 'qm_obsidian_bastion', label: 'Obsidian Bastion', free: false },
+      { id: 'sm_p3_bulwark_foundry', label: 'Tartarus Slag-Corps', free: false },
+      { id: 'pi_p2_bulwark_primer', label: 'Orbital Grey', free: false },
+    ];
     const currentSkin = this.profile.equippedSkins?.[activeFrameKey] || 'Standard Issue';
     skinStrip.innerHTML = '';
-    for (const sk of skins) {
+    for (const sk of skinCatalog) {
+      const owned = sk.free || (typeof this.profileManager.ownsCosmetic === 'function'
+        ? this.profileManager.ownsCosmetic(sk.id) || this.profileManager.ownsCosmetic(sk.label)
+        : false);
       const b = this.doc.createElement('button');
       b.type = 'button';
-      b.className = `util-btn${currentSkin === sk ? ' amber' : ''}`;
-      b.textContent = sk;
+      b.className = `util-btn${currentSkin === sk.label ? ' amber' : ''}`;
+      b.disabled = !owned;
+      b.textContent = owned ? sk.label : `🔒 ${sk.label}`;
+      b.title = owned ? `Equip ${sk.label}` : 'Unlock in Non-Expiring Warbonds or Quartermaster Exchange';
       b.addEventListener('click', () => {
+        if (!owned) return;
         this.audio.playUiClick();
         if (!this.profile.equippedSkins) this.profile.equippedSkins = {};
-        this.profile.equippedSkins[activeFrameKey] = sk;
+        this.profile.equippedSkins[activeFrameKey] = sk.label;
         this.profileManager.save();
         this._renderMechBayTab();
       });
       skinStrip.appendChild(b);
     }
 
-    // Hangar Engineering Modules (Crafted solely with SS + ZPC!)
     modList.innerHTML = '';
     const modules = HANGAR_MODULES[activeFrameKey] || [];
     const unlocked = this.profile.unlockedHangarModules?.[activeFrameKey] || [];
@@ -516,14 +666,18 @@ export class IronboundGameClient {
 
   _renderWarbondsTab() {
     const tabsStrip = this._el('warbondTabsStrip');
+    const pageStrip = this._el('warbondPageStrip');
     const detailBox = this._el('warbondDetailBox');
+    const vipBox = this._el('vipOffersContainer');
     const qmBox = this._el('quartermasterContainer');
     const auditBadge = this._el('p2wAuditBadge');
     if (!tabsStrip || !detailBox || !qmBox) return;
 
     const audit = StoreManager.auditZeroPayToWin();
     if (auditBadge) {
-      auditBadge.textContent = audit.compliant ? 'ZERO-P2W AUDIT: 100% COMPLIANT' : 'AUDIT WARNING';
+      auditBadge.textContent = audit.compliant
+        ? 'ZERO-P2W AUDIT: COMPLIANT (BASE STATS LOCKED)'
+        : 'AUDIT WARNING';
     }
 
     tabsStrip.innerHTML = '';
@@ -535,12 +689,33 @@ export class IronboundGameClient {
       b.addEventListener('click', () => {
         this.audio.playUiClick();
         this.selectedWarbondId = wb.id;
+        this.selectedWarbondPage = 1;
         this._renderWarbondsTab();
       });
       tabsStrip.appendChild(b);
     }
 
     const wb = WARBONDS.find((w) => w.id === this.selectedWarbondId) || WARBONDS[0];
+    const totalPages = wb.totalPages || wb.pages?.length || 1;
+    if (this.selectedWarbondPage > totalPages) this.selectedWarbondPage = 1;
+
+    // Full Page 1..8 Pagination Strip exposing all 700 AC of Protocol Initiate!
+    if (pageStrip) {
+      pageStrip.innerHTML = '';
+      for (let pIdx = 1; pIdx <= totalPages; pIdx++) {
+        const pb = this.doc.createElement('button');
+        pb.type = 'button';
+        pb.className = `util-btn${pIdx === this.selectedWarbondPage ? ' cyan' : ''}`;
+        pb.textContent = `PAGE ${pIdx}`;
+        pb.addEventListener('click', () => {
+          this.audio.playUiClick();
+          this.selectedWarbondPage = pIdx;
+          this._renderWarbondsTab();
+        });
+        pageStrip.appendChild(pb);
+      }
+    }
+
     const isUnlocked = wb.isFree || (this.profile.unlockedWarbonds || []).includes(wb.id);
     const rawClaimed = this.profile.claimedWarbondNodes;
     const claimedList = Array.isArray(rawClaimed)
@@ -550,23 +725,30 @@ export class IronboundGameClient {
         : [];
     const claimed = new Set(claimedList);
 
+    const pageData =
+      typeof StoreManager.getWarbondPage === 'function'
+        ? StoreManager.getWarbondPage(wb.id, this.selectedWarbondPage)
+        : null;
+    const pageNodes = pageData?.nodes || wb.pages?.[this.selectedWarbondPage - 1]?.nodes || wb.nodes;
+    const pageTitle = pageData?.title || `Page ${this.selectedWarbondPage}`;
+
     let html = `
-      <div class="brief-box" style="margin-top:0.6rem;">
+      <div class="brief-box" style="margin-top:0.45rem;">
         <div class="card-title-row">
-          <span>${wb.name}</span>
-          <span class="mono emerald-text" style="font-size:0.74rem;">NEVER EXPIRES // ${wb.totalEarnableAC} AC EARNABLE</span>
+          <span>${wb.name} — ${pageTitle}</span>
+          <span class="mono emerald-text" style="font-size:0.72rem;">NEVER EXPIRES // ${wb.totalEarnableAC} AC TOTAL</span>
         </div>
-        <div class="muted" style="font-size:0.8rem;">${wb.subtitle}</div>
+        <div class="muted" style="font-size:0.78rem;">${wb.subtitle}</div>
         ${
           !isUnlocked
-            ? `<button type="button" id="btnUnlockWb" class="cta-launch small" style="margin-top:0.4rem;">UNLOCK PERMANENT WARBOND (${wb.costAC} AC)</button>`
-            : `<div class="mono cyan-text" style="font-size:0.75rem;">CATALOG UNLOCKED — SPEND WAR MEDALS TO CLAIM NODES</div>`
+            ? `<button type="button" id="btnUnlockWb" class="cta-launch small" style="margin-top:0.35rem;">UNLOCK PERMANENT WARBOND (${wb.costAC} AC)</button>`
+            : `<div class="mono cyan-text" style="font-size:0.73rem;">PAGE ${this.selectedWarbondPage}/${totalPages} — SPEND WAR MEDALS TO CLAIM</div>`
         }
       </div>
       <div class="warbond-nodes-grid">
     `;
 
-    for (const node of wb.nodes.slice(0, 12)) {
+    for (const node of pageNodes) {
       const isClaimed = claimed.has(node.id);
       html += `
         <button type="button" class="item-card wb-node-btn ${isClaimed ? 'selected-cyan' : ''}" data-node="${node.id}">
@@ -584,6 +766,7 @@ export class IronboundGameClient {
       btnUnlock.addEventListener('click', () => {
         this.audio.playUiClick();
         this.storeManager.unlockWarbond(this.profileManager, wb.id);
+        this._syncStoreTx('UNLOCK_WARBOND', wb.id);
         this.refreshAllHangarViews();
       });
     }
@@ -598,7 +781,57 @@ export class IronboundGameClient {
       });
     });
 
-    // Quartermaster Direct-Purchase Cosmetics
+    // Vanguard Prime VIP Pass & Black-Market Contraband Requisitions
+    if (vipBox) {
+      vipBox.innerHTML = '';
+      const isVip = typeof this.profileManager.isVipActive === 'function' && this.profileManager.isVipActive();
+      const vipList = Array.isArray(VIP_PASS_CATALOG) ? VIP_PASS_CATALOG : Object.values(VIP_PASS_CATALOG || {});
+      for (const vp of vipList) {
+        const card = this.doc.createElement('button');
+        card.type = 'button';
+        card.className = `item-card${isVip ? ' selected' : ''}`;
+        card.innerHTML = `
+          <div class="card-title-row">
+            <span class="amber-text">★ ${vp.name}</span>
+            <span class="mono ${isVip ? 'emerald-text' : 'amber-text'}" style="font-size:0.72rem;">${isVip ? 'ACTIVE VIP' : `${vp.costAC} AC ($${vp.priceUSD})`}</span>
+          </div>
+          <div class="muted" style="font-size:0.73rem;">50% Blackbox Wipe Insurance · +25% XP &amp; Medals · +3 Contraband Tokens · Custom Anomaly Lobbies</div>
+        `;
+        card.addEventListener('click', () => {
+          if (isVip) return;
+          this.audio.playUiClick();
+          this.storeManager.purchaseVipPass(this.profileManager, vp.id);
+          this._syncStoreTx('UNLOCK_VIP_PASS', vp.id);
+          this.refreshAllHangarViews();
+        });
+        vipBox.appendChild(card);
+      }
+
+      const reqList = Array.isArray(CONTRABAND_REQUISITIONS)
+        ? CONTRABAND_REQUISITIONS
+        : Object.values(CONTRABAND_REQUISITIONS || {});
+      for (const req of reqList.slice(0, 2)) {
+        const card = this.doc.createElement('button');
+        card.type = 'button';
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="card-title-row">
+            <span class="violet-text">◆ ${req.name}</span>
+            <span class="mono violet-text" style="font-size:0.7rem;">${req.costAC} AC / ${req.costZPC} ZPC</span>
+          </div>
+          <div class="muted" style="font-size:0.72rem;">${req.description || 'Grants volatile 1-sortie Prototype Contraband Tokens & Mutator Keys'}</div>
+        `;
+        card.addEventListener('click', () => {
+          this.audio.playUiClick();
+          const payWith = (this.profile.currencies.zeroPointCores || 0) >= (req.costZPC || 999) ? 'ZPC' : 'AC';
+          this.storeManager.purchaseContrabandRequisition(this.profileManager, req.id, { payWith });
+          this._syncStoreTx('REQUISITION_CONTRABAND', req.id);
+          this.refreshAllHangarViews();
+        });
+        vipBox.appendChild(card);
+      }
+    }
+
     qmBox.innerHTML = '';
     const owned = new Set(this.profile.ownedCosmetics || []);
     for (const item of QUARTERMASTER_STORE) {
@@ -609,20 +842,36 @@ export class IronboundGameClient {
       card.innerHTML = `
         <div class="card-title-row">
           <span>${item.name}</span>
-          <span class="mono ${isOwned ? 'emerald-text' : 'cyan-text'}" style="font-size:0.74rem;">
+          <span class="mono ${isOwned ? 'emerald-text' : 'cyan-text'}" style="font-size:0.72rem;">
             ${isOwned ? 'OWNED' : `${item.costAC} AC`}
           </span>
         </div>
-        <div class="muted" style="font-size:0.75rem;">${item.description || item.category || 'Cosmetic Identity Item (0 Combat Stats)'}</div>
+        <div class="muted" style="font-size:0.73rem;">${item.description || item.category || 'Cosmetic Identity Item (0 Combat Stats)'}</div>
       `;
       card.addEventListener('click', () => {
         if (isOwned) return;
         this.audio.playUiClick();
         this.storeManager.purchaseStoreCosmetic(this.profileManager, item.id);
+        this._syncStoreTx('PURCHASE_COSMETIC', item.id);
         this.refreshAllHangarViews();
       });
       qmBox.appendChild(card);
     }
+  }
+
+  async _syncStoreTx(action, itemId) {
+    if (!this.serverOnline || typeof fetch !== 'function') return;
+    try {
+      await fetch('/api/store/transaction', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          operatorName: this.profile.operatorName,
+          action,
+          itemId,
+        }),
+      });
+    } catch (_e) {}
   }
 
   _renderWarMapTab() {
@@ -630,18 +879,61 @@ export class IronboundGameClient {
     const careerEl = this._el('careerSummaryBadge');
     const roleGrid = this._el('roleMasteryGrid');
     const histBox = this._el('matchHistoryContainer');
+    const contractsBox = this._el('dailyContractsContainer');
+    const relicsBox = this._el('mythicRelicsContainer');
+    const relicsCount = this._el('mythicRelicsCount');
     if (!roleGrid || !histBox) return;
 
+    // 1. Daily Tactical Contracts
+    if (contractsBox) {
+      contractsBox.innerHTML = '';
+      const progressMap = this.profile.contractProgress || {};
+      for (const ct of DAILY_TACTICAL_CONTRACTS || []) {
+        const st = progressMap[ct.id] || { progress: 0, completed: false };
+        const el = this.doc.createElement('div');
+        el.className = `brief-box`;
+        el.innerHTML = `
+          <div class="summary-row">
+            <strong class="${st.completed ? 'emerald-text' : 'amber-text'}">${st.completed ? '✓ ' : '◆ '}${ct.name}</strong>
+            <span>${st.progress || 0}/${ct.target || 1}</span>
+          </div>
+          <div class="muted" style="font-size:0.72rem;">${ct.description}</div>
+          <div class="cyan-text" style="font-size:0.69rem;">REWARD: +${ct.rewardMedals || 10} WM · +${ct.rewardTokens || 1} CT</div>
+        `;
+        contractsBox.appendChild(el);
+      }
+    }
+
+    // 2. 12 Mythic Boss & Anomaly Relics
+    if (relicsBox) {
+      relicsBox.innerHTML = '';
+      const unlocked = new Set(this.profile.unlockedRelics || []);
+      if (relicsCount) relicsCount.textContent = `${unlocked.size} / ${(MYTHIC_RELICS || []).length} UNLOCKED`;
+      for (const rel of MYTHIC_RELICS || []) {
+        const has = unlocked.has(rel.id);
+        const el = this.doc.createElement('div');
+        el.className = 'brief-box';
+        el.innerHTML = `
+          <div class="summary-row">
+            <strong class="${has ? 'violet-text' : 'muted'}">${has ? '★ ' : '🔒 '}${rel.name}</strong>
+            <span style="font-size:0.68rem;">${String(rel.stageId || 'ANOMALY').toUpperCase()}</span>
+          </div>
+          <div class="muted" style="font-size:0.7rem;">${rel.source || rel.description || ''}</div>
+        `;
+        relicsBox.appendChild(el);
+      }
+    }
+
     const reg = this.profile.regimentContribution || { totalPoints: 0, sectors: [] };
-    if (contribEl) contribEl.textContent = `REGIMENT CONTRIBUTION: ${reg.totalPoints || 0} PTS (CRUISER TIER ${reg.cruiserTier || 1})`;
-    if (careerEl) careerEl.textContent = `${(this.profile.matchHistory || []).length} DEPLOYMENTS // ${(this.profile.achievements || []).length} ACHIEVEMENTS`;
+    if (contribEl) contribEl.textContent = `${reg.totalPoints || 0} PTS (CRUISER TIER ${reg.cruiserTier || 1})`;
+    if (careerEl) careerEl.textContent = `RECENT DEPLOYMENTS (${(this.profile.matchHistory || []).length})`;
 
     roleGrid.innerHTML = '';
     for (const rKey of ['BREACHER', 'ENGINEER', 'RECON', 'COMMANDER']) {
       const lv = this.profile.roleLevels?.[rKey] || 1;
       const d = this.doc.createElement('div');
       d.className = 'brief-box';
-      d.innerHTML = `<span class="muted" style="font-size:0.72rem;">${rKey}</span><strong class="amber-text">MASTERY LV. ${lv} / 25</strong>`;
+      d.innerHTML = `<span class="muted" style="font-size:0.7rem;">${rKey}</span><strong class="amber-text">LV. ${lv}/25</strong>`;
       roleGrid.appendChild(d);
     }
 
@@ -650,7 +942,7 @@ export class IronboundGameClient {
     if (hist.length === 0) {
       histBox.innerHTML = `<div class="muted">No orbital deployments logged yet. Launch a drop from Tab 01!</div>`;
     } else {
-      for (const h of hist.slice(0, 10)) {
+      for (const h of hist.slice(0, 8)) {
         const win = h.outcome === 'EXTRACTED' || h.outcome === 'RAID_CLEARED';
         const row = this.doc.createElement('div');
         row.className = 'brief-box';
@@ -659,8 +951,8 @@ export class IronboundGameClient {
             <strong class="${win ? 'emerald-text' : 'crimson-text'}">${h.outcome} — ${String(h.stageId).toUpperCase()}</strong>
             <span>${h.srDelta >= 0 ? `+${h.srDelta}` : h.srDelta} SR</span>
           </div>
-          <div style="font-size:0.72rem;" class="muted">
-            +${h.scrapGranted} SS · +${h.zpcGranted} ZPC · +${h.acGranted} AC · +${h.warMedalsGranted} Medals (${h.roleId})
+          <div style="font-size:0.7rem;" class="muted">
+            +${h.scrapGranted} SS · +${h.zpcGranted} ZPC · +${h.acGranted} AC · +${h.warMedalsGranted} WM
           </div>
         `;
         histBox.appendChild(row);
@@ -681,10 +973,10 @@ export class IronboundGameClient {
 
     const cx = W * 0.5;
     const cy = H * 0.5;
-    const r = 128;
+    const r = 112;
 
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
-    ctx.lineWidth = 22;
+    ctx.lineWidth = 20;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.stroke();
@@ -695,20 +987,20 @@ export class IronboundGameClient {
       const a0 = (i / count) * Math.PI * 2 - Math.PI * 0.5;
       const a1 = ((i + 0.82) / count) * Math.PI * 2 - Math.PI * 0.5;
       ctx.strokeStyle = s.liberated ? '#10B981' : (s.progress > 40 ? '#F59E0B' : '#EF4444');
-      ctx.lineWidth = 16;
+      ctx.lineWidth = 14;
       ctx.beginPath();
       ctx.arc(cx, cy, r, a0, a1);
       ctx.stroke();
     }
 
     ctx.fillStyle = '#E2E8F0';
-    ctx.font = 'bold 14px monospace';
+    ctx.font = 'bold 13px monospace';
     ctx.textAlign = 'center';
     ctx.fillText('MERIDIAN ORBITAL RING', cx, cy - 6);
     ctx.fillStyle = '#06B6D4';
-    ctx.font = '12px monospace';
+    ctx.font = '11px monospace';
     const libCount = sectors.filter((s) => s.liberated).length;
-    ctx.fillText(`${libCount} / 18 SECTORS LIBERATED`, cx, cy + 16);
+    ctx.fillText(`${libCount} / 18 SECTORS LIBERATED`, cx, cy + 15);
   }
 
   _startHangarPreviewLoop() {
@@ -733,7 +1025,6 @@ export class IronboundGameClient {
     ctx.fillStyle = '#070A10';
     ctx.fillRect(0, 0, W, H);
 
-    // Gantry turntable rings
     const cx = W * 0.5;
     const cy = H * 0.54;
     ctx.strokeStyle = 'rgba(6, 182, 212, 0.35)';
@@ -755,7 +1046,6 @@ export class IronboundGameClient {
     ctx.save();
     ctx.translate(cx + sway * 0.3, cy - 10);
 
-    // Mech legs
     ctx.fillStyle = '#1E293B';
     ctx.strokeStyle = '#94A3B8';
     ctx.lineWidth = 2;
@@ -764,7 +1054,6 @@ export class IronboundGameClient {
     ctx.fillRect(24, 25, 28, 62);
     ctx.strokeRect(24, 25, 28, 62);
 
-    // Armored Torso
     const w = fKey === 'STRIDER' ? 84 : fKey === 'GOLIATH' ? 68 : 118;
     const h = fKey === 'GOLIATH' ? 52 : 88;
     ctx.fillStyle = hullFill;
@@ -773,7 +1062,6 @@ export class IronboundGameClient {
     ctx.fillRect(-w * 0.5, -h * 0.6, w, h);
     ctx.strokeRect(-w * 0.5, -h * 0.6, w, h);
 
-    // Visor & Core
     ctx.fillStyle = '#22D3EE';
     ctx.fillRect(-28, -h * 0.35, 56, 10);
     ctx.fillStyle = '#F59E0B';
@@ -782,7 +1070,6 @@ export class IronboundGameClient {
     ctx.closePath();
     ctx.fill();
 
-    // Battle-scar carbon scorch marks based on survival streak
     if (scarStreak > 0) {
       ctx.strokeStyle = '#EF4444';
       ctx.lineWidth = 2;
@@ -797,26 +1084,22 @@ export class IronboundGameClient {
   }
 
   // ==========================================================================
-  // LIVE PLAYABLE COMBAT INITIALIZATION & 60Hz GAME LOOP
+  // LIVE PLAYABLE COMBAT INITIALIZATION & v2.0 60Hz GAME LOOP
   // ==========================================================================
   _bindCombatUiEvents() {
-    // Squad Order buttons [1-4]
     this.doc.querySelectorAll('.order-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const mode = btn.getAttribute('data-order');
-        this._issueSquadCommand(mode);
+        this._issueSquadCommand(btn.getAttribute('data-order'));
       });
     });
 
-    // Ability slot clicks
     this._el('btnAbilQ')?.addEventListener('click', () => this._triggerPlayerAbility('q'));
     this._el('btnAbilE')?.addEventListener('click', () => this._triggerPlayerAbility('e'));
     this._el('btnAbilUlt')?.addEventListener('click', () => this._triggerPlayerAbility('ultimate'));
-
-    // Mech call-in banner click
     this._el('hudMechBanner')?.addEventListener('click', () => this._handleMechAction());
+    this._el('hudTempWeaponBar')?.addEventListener('click', () => this._handleContrabandAction());
+    this._el('hudOmegaWagerBtn')?.addEventListener('click', () => this._triggerOmegaWager());
 
-    // Overwatch Stratagem Wheel
     this._el('btnOpenWheel')?.addEventListener('click', () => {
       this._el('stratagemWheel')?.classList.toggle('hidden');
     });
@@ -828,7 +1111,6 @@ export class IronboundGameClient {
       });
     });
 
-    // A.E.G.I.S. Gemini Live Voice / Text Command Bar
     const form = this._el('aegisCommandForm');
     if (form) {
       form.addEventListener('submit', (e) => {
@@ -851,7 +1133,20 @@ export class IronboundGameClient {
 
     this._el('btnVoicePtt')?.addEventListener('click', () => this._triggerBrowserVoiceRecognition());
 
-    // Pause & Debrief Modals
+    // Pause Accessibility Sliders (HUD Scale & Camera Shake)
+    this._el('rngHudScale')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value) || 100;
+      const lbl = this._el('lblHudScale');
+      if (lbl) lbl.textContent = `${val}%`;
+      this.doc.documentElement.style.setProperty('--hud-scale', String(val / 100));
+    });
+    this._el('rngShakeScale')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value) || 100;
+      const lbl = this._el('lblShakeScale');
+      if (lbl) lbl.textContent = `${val}%`;
+      this.renderer?.setShakeScale(val / 100);
+    });
+
     this._el('btnPauseMatch')?.addEventListener('click', () => this.togglePause(true));
     this._el('btnResumeMatch')?.addEventListener('click', () => this.togglePause(false));
     this._el('btnAbortToHangar')?.addEventListener('click', () => {
@@ -876,7 +1171,6 @@ export class IronboundGameClient {
     const roleId = this.profile.selectedRole || 'COMMANDER';
     const baseWeapon = WEAPONS[this.selectedWeaponId] || WEAPONS[ROLES[roleId]?.primaryWeaponId] || WEAPONS.ASSAULT_RIFLE;
     const effectiveWeapon = this.profileManager.getEffectiveWeaponStats(baseWeapon) || baseWeapon;
-
     const pSpawn = this.world.spawnPoints?.playerSquad?.[0] || { x: 320, y: this.world.height - 320 };
 
     this.player = new Operator({
@@ -890,6 +1184,18 @@ export class IronboundGameClient {
       weapon: effectiveWeapon,
     });
 
+    // Consume & arm equipped 1-sortie Volatile Contraband Prototype Weapon if selected!
+    if (typeof this.profileManager.consumeEquippedContrabandOnDeploy === 'function') {
+      const sortieContraband = this.profileManager.consumeEquippedContrabandOnDeploy();
+      if (sortieContraband && typeof this.player.equipTempWeapon === 'function') {
+        this.player.equipTempWeapon(
+          sortieContraband.weaponId,
+          sortieContraband.durabilityShots,
+          sortieContraband.burnInSeconds
+        );
+      }
+    }
+
     this.squadDirector = new SquadAIDirector();
     const aiMates = this.squadDirector.spawnSquadForPlayer(this.player, pSpawn.x, pSpawn.y);
     this.squad = [this.player, ...aiMates];
@@ -899,7 +1205,6 @@ export class IronboundGameClient {
     this.mechSystem = new MechSystem(360);
     this.enemyDirector = new EnemyDirector({ stageId, mode: this.world.mode });
 
-    // Spawn initial Kestrel PMC rival squads (in PvPvE) + initial Iron Swarm perimeter guards
     if (this.world.mode === 'PVPVE') {
       const rSpawns = this.world.spawnPoints?.rivalSquads || [
         { x: this.world.width - 340, y: 340 },
@@ -911,21 +1216,35 @@ export class IronboundGameClient {
     }
     this.enemyDirector.spawnSwarmWave(this.world.width * 0.5, this.world.height * 0.55, 1);
 
+    const isVip = typeof this.profileManager.isVipActive === 'function' && this.profileManager.isVipActive();
+    const forcedAnomaly =
+      this.selectedVipAnomaly && this.selectedVipAnomaly !== 'RANDOM' && (isVip || this.profile.customAnomalyUnlocked)
+        ? this.selectedVipAnomaly
+        : null;
+
     this.matchDirector = new MatchDirector({
       paceMode: this.paceMode,
       rankedMode: true,
       currentRankSR: this.profile.rankedSR,
       weeklyEarnedAC: this.profile.weeklyEarnedAC,
+      isVipPrime: isVip,
     });
     this.matchDirector.startMatch(stageId, {
       paceMode: this.paceMode,
       currentRankSR: this.profile.rankedSR,
       weeklyEarnedAC: this.profile.weeklyEarnedAC,
+      customAnomaly: forcedAnomaly,
+      forcedAnomalies: forcedAnomaly ? [forcedAnomaly] : undefined,
+      isVipPrime: isVip,
     });
 
     this.inMatch = true;
     this.paused = false;
     this.orbitalCooldown = 0;
+    this.subGadgetIndex = 0;
+    this.aegisIdleTimer = 0;
+    this._matchPurges = 0;
+    this._matchRodeos = 0;
 
     if (this.doc) {
       this._el('hangarScreen')?.classList.remove('active');
@@ -936,11 +1255,12 @@ export class IronboundGameClient {
 
       const canvas = this._el('gameCanvas');
       this.input.attach(canvas);
+      this.renderer.setCvdMode(this.cvdMode);
       this.renderer.camera.x = this.player.x;
       this.renderer.camera.y = this.player.y;
     }
 
-    this._pushCaption('aegis:drop', `[A.E.G.I.S.]: Dropped into ${this.world.name}. Hybrid ballistics online.`);
+    this._pushCaption('aegis:drop', `[A.E.G.I.S.]: Dropped into ${this.world.name}. 2D LOS Fog-of-War & Sonar online.`);
     this.audio.playPhaseAlert();
     this._initAegisLiveSession();
     this._connectMultiplayerSocket();
@@ -1001,7 +1321,7 @@ export class IronboundGameClient {
   }
 
   // ==========================================================================
-  // 60Hz FIXED-TIMESTEP SIMULATION TICK
+  // 60Hz FIXED-TIMESTEP SIMULATION TICK (v2.0)
   // ==========================================================================
   stepSimulation(dt) {
     if (!this.world || !this.player || !this.matchDirector) return;
@@ -1013,38 +1333,51 @@ export class IronboundGameClient {
       if (this.comboToastTimer <= 0) this._el('hudComboToast')?.classList.add('hidden');
     }
 
-    // 1. Sync camera -> world mouse projection
+    // Auto-collapse A.E.G.I.S. Panel chrome after 4.0s of silence (closes Audit Gap 2.1!)
+    this.aegisIdleTimer += dt;
+    if (this.doc) {
+      this._el('hudAegisPanel')?.classList.toggle('collapsed', this.aegisIdleTimer >= 4.0);
+    }
+
+    // 1. Sync camera -> world mouse projection + Twin-Stick Right-Stick Gamepad Aim!
     if (this.renderer && this.renderer.canvas) {
       const z = this.renderer.camera.zoom || 1;
       const topLeftX = this.renderer.camera.x - this.renderer.canvas.width / (2 * z);
       const topLeftY = this.renderer.camera.y - this.renderer.canvas.height / (2 * z);
       this.input.updateWorldMouse(topLeftX, topLeftY, z);
     }
+    if (typeof this.input.pollGamepadAimAndFire === 'function') {
+      this.input.pollGamepadAimAndFire(this.player.x, this.player.y);
+    }
 
-    // 2. Global Hotkeys (Pause, Radial Wheel, Voice PTT, Squad Orders)
+    // 2. Global Hotkeys (Pause, Flick-Release Radial Wheel, Voice PTT, Squad Orders, [G], [B], [C], [V])
     if (this.input.justPressed('Escape')) {
       this.togglePause();
       return;
     }
 
-    if (this.doc) {
-      const wheelEl = this._el('stratagemWheel');
-      if (wheelEl && this.input.stratagemWheelHeld !== undefined) {
-        if (this.input.isDown('Tab') || this.input.isDown('AltLeft')) {
-          wheelEl.classList.remove('hidden');
-        } else if (!wheelEl.dataset.sticky) {
-          wheelEl.classList.add('hidden');
-        }
-      }
-    }
+    this._updateFlickRadialWheel();
 
     if (this.input.justPressed('KeyT')) {
+      this.aegisIdleTimer = 0;
       this._triggerBrowserVoiceRecognition();
     }
 
     const orderPoll = this.input.pollSquadOrder ? this.input.pollSquadOrder() : null;
     if (orderPoll && orderPoll.mode) {
       this._issueSquadCommand(orderPoll.mode);
+    }
+
+    if (this.input.isContrabandActionPressed ? this.input.isContrabandActionPressed() : this.input.justPressed('KeyG')) {
+      this._handleContrabandAction();
+    }
+
+    if (this.input.isOmegaWagerPressed ? this.input.isOmegaWagerPressed() : this.input.justPressed('KeyB')) {
+      this._triggerOmegaWager(events);
+    }
+
+    if (this.input.isCycleSubGadgetPressed ? this.input.isCycleSubGadgetPressed() : this.input.justPressed('KeyC')) {
+      this._cycleSubGadget();
     }
 
     if (this.input.isMechActionPressed ? this.input.isMechActionPressed() : this.input.justPressed('KeyV')) {
@@ -1054,38 +1387,75 @@ export class IronboundGameClient {
     // 3. Gather Active Combatants
     const allHostiles = [
       ...this.enemyDirector.getAllEnemies(),
-      ...this.mechSystem.getActiveFrames().filter((m) => m.team !== 'PLAYER'),
+      ...this.mechSystem.getActiveFrames().filter((m) => (m.hijackedTeam || m.team) !== 'PLAYER'),
     ];
     const playerMechs = this.mechSystem.getActiveFrames('PLAYER');
+
+    const playSpatialSound = (method, sx, sy, ...args) => {
+      const occluded = Boolean(
+        this.world &&
+        typeof this.world.hasLineOfSight === 'function' &&
+        !this.world.hasLineOfSight(this.player.x, this.player.y, sx, sy)
+      );
+      if (typeof this.audio.playSpatial === 'function') {
+        this.audio.playSpatial(method, sx, sy, this.player.x, this.player.y, occluded, ...args);
+      } else if (typeof this.audio[method] === 'function') {
+        this.audio[method](...args);
+      }
+    };
 
     const ballisticsCallbacks = {
       events,
       onHit: (hitInfo) => {
+        if (hitInfo?.target?.id === this.player.id && hitInfo.x !== undefined) {
+          this.renderer?.addDamageIndicator(hitInfo.sourceX ?? hitInfo.x, hitInfo.sourceY ?? hitInfo.y);
+        }
         if (hitInfo?.ricochet) {
-          this.audio.playRicochet();
+          playSpatialSound('playRicochet', hitInfo.x ?? this.player.x, hitInfo.y ?? this.player.y);
           this.renderer?.addFloatingText(hitInfo.x, hitInfo.y, 'RICOCHET >=62°', '#38BDF8', 0.65);
+        } else if (hitInfo?.spalledCover) {
+          this.renderer?.addFloatingText(hitInfo.x, hitInfo.y, 'AP5 SPALL!', '#F59E0B', 0.65);
         } else if (hitInfo?.damage > 0 && hitInfo?.crit) {
           this.renderer?.addFloatingText(hitInfo.x, hitInfo.y, `CRIT ${Math.round(hitInfo.damage)}`, '#F59E0B', 0.65);
+        }
+      },
+      onExoticEffect: (fx) => {
+        if (!fx) return;
+        if (fx.type === 'vortex_pull' || fx.type === 'vortex_detonation') {
+          this.renderer?.addEffect({ type: 'vortex', x: fx.x, y: fx.y, radius: fx.radius || 120, duration: 0.6 });
+        } else if (fx.type === 'chain_lightning_arc' && fx.points) {
+          this.renderer?.addEffect({ type: 'lightning', points: fx.points, duration: 0.25 });
+        } else if (fx.type === 'micro_orbital_lance') {
+          playSpatialSound('playOrbitalStrike', fx.x, fx.y);
+          this.renderer?.addEffect({ type: 'orbital', x: fx.x, y: fx.y, radius: fx.radius || 85, duration: 0.55 });
         }
       },
       onEnemyKilled: (victim) => {
         this.matchDirector.stats.kills += 1;
         this.player.scrapCarried = (this.player.scrapCarried || 0) + (victim.rewardScrap || 25);
-        this.audio.playExplosion(0.35);
+        playSpatialSound('playExplosion', victim.x, victim.y, 0.35);
       },
       onBossKilled: (boss) => {
         this.matchDirector.stats.bossKills += 1;
         this.player.zpcCarried = (this.player.zpcCarried || 0) + (boss.zpcDrop || 2);
-        this.audio.playExplosion(1.0);
+        playSpatialSound('playExplosion', boss.x, boss.y, 1.0);
         this.renderer?.addShake(16);
-        this._pushCaption('aegis:boss', `[A.E.G.I.S.]: Apex target ${boss.name} neutralized! Zero-Point Cores dropped.`);
+        this._pushCaption('aegis:boss', `[A.E.G.I.S.]: Apex target ${boss.name} neutralized! Zero-Point Cores & Relic dropped.`);
       },
     };
 
     // 4. Local Player Control (On Foot OR Inside Vanguard Frame Cockpit!)
     const move = this.input.getMovementVector();
-    const aimX = this.input.mouse.worldX || this.player.x + 100;
-    const aimY = this.input.mouse.worldY || this.player.y;
+    const gpAim = this.input.gamepad?.aimActive;
+    const aimAngle = gpAim
+      ? this.input.gamepad.aimAngle
+      : Math.atan2(
+          (this.input.mouse.worldY || this.player.y) - this.player.y,
+          (this.input.mouse.worldX || this.player.x + 100) - this.player.x
+        );
+    const aimX = gpAim ? this.player.x + Math.cos(aimAngle) * 220 : (this.input.mouse.worldX || this.player.x + 100);
+    const aimY = gpAim ? this.player.y + Math.sin(aimAngle) * 220 : (this.input.mouse.worldY || this.player.y);
+    const isFiring = typeof this.input.isFiringHeld === 'function' ? this.input.isFiringHeld() : this.input.mouse.down;
 
     const pilotedMech = this.player.inMechId
       ? playerMechs.find((m) => m.id === this.player.inMechId)
@@ -1096,10 +1466,10 @@ export class IronboundGameClient {
       pilotedMech.turretAngle = pilotedMech.angle;
       pilotedMech.applyMovement(move.x ?? move.moveX ?? 0, move.y ?? move.moveY ?? 0, Boolean(move.sprinting), dt, this.world);
 
-      if (this.input.mouse.down) {
+      if (isFiring) {
         const fired = pilotedMech.tryFirePrimary(this.ballistics, this.world, allHostiles, ballisticsCallbacks);
         if (fired) {
-          this.audio.playGunshot(pilotedMech.primaryWeapon?.id || 'ROTARY_35MM');
+          playSpatialSound('playGunshot', pilotedMech.x, pilotedMech.y, pilotedMech.primaryWeapon?.id || 'ROTARY_35MM');
           this.renderer?.addShake(1.8);
         }
       }
@@ -1107,14 +1477,14 @@ export class IronboundGameClient {
         pilotedMech.activateSecondary(aimX, aimY, allHostiles, events);
       }
     } else if (this.player.alive && !this.player.downed) {
-      this.player.angle = Math.atan2(aimY - this.player.y, aimX - this.player.x);
+      this.player.angle = aimAngle;
       this.player.applyMovement(move.x ?? move.moveX ?? 0, move.y ?? move.moveY ?? 0, Boolean(move.sprinting), dt, this.world);
 
-      // [R] Precision 90-99% Active Coolant Purge OR Tactical Weapon Reload!
       if (this.input.justPressed('KeyR')) {
         if (this.player.heat >= 85 && !this.player.overheated) {
           const purgeRes = this.player.triggerActiveCoolantPurge();
           const ok = Boolean(purgeRes && (purgeRes.success || purgeRes === true));
+          if (ok) this._matchPurges += 1;
           this.audio.playCoolantPurge(ok);
           this.renderer?.addFloatingText(
             this.player.x,
@@ -1128,19 +1498,23 @@ export class IronboundGameClient {
         }
       }
 
-      if (this.input.mouse.down) {
+      if (isFiring) {
         const fired = this.player.tryFire(this.ballistics, this.world, allHostiles, ballisticsCallbacks);
         if (fired) {
-          this.audio.playGunshot(this.player.weapon?.id);
-          this.renderer?.addShake(0.9);
+          const activeId =
+            this.player.useTempWeaponActive && this.player.tempWeapon
+              ? this.player.tempWeapon.id
+              : this.player.weapon?.id;
+          playSpatialSound('playGunshot', this.player.x, this.player.y, activeId);
+          this.renderer?.addShake(this.player.useTempWeaponActive ? 1.7 : 0.9);
         }
       }
 
-      if (this.input.justPressed('KeyQ')) this._triggerPlayerAbility('q');
-      if (this.input.justPressed('KeyE')) this._triggerPlayerAbility('e');
-      if (this.input.justPressed('KeyX')) this._triggerPlayerAbility('ultimate');
+      const abilitySlot = typeof this.input.pollAbilitySlot === 'function' ? this.input.pollAbilitySlot() : null;
+      if (abilitySlot === 'q') this._triggerPlayerAbility('q');
+      else if (abilitySlot === 'e') this._triggerPlayerAbility('e');
+      else if (this.input.justPressed('KeyX')) this._triggerPlayerAbility('ultimate');
 
-      // [F] or [Space] Contextual Interact (Trigger Stage Hazard Valve / Revive Downed Ally)
       if (this.input.justPressed('KeyF') || this.input.justPressed('Space')) {
         this._handleContextualInteract(events);
       }
@@ -1187,14 +1561,14 @@ export class IronboundGameClient {
     ];
     this.ballistics.update(dt, this.world, allTargets, ballisticsCallbacks);
 
-    // 6. Cross-Role Combos (8 Deterministic Synergies!)
+    // 6. Cross-Role Combos (8 Deterministic Synergies + T-Watt Bonus!)
     const allDeployables = this.squad.flatMap((op) => op.deployables || []);
     this.comboSystem.checkAndTriggerCombos(this.squad, allHostiles, allDeployables, events, {
       world: this.world,
       mechs: playerMechs,
     });
 
-    // 7. 3-Phase Match & Raid Director (ticks world relays, bunkers, ZPC vaults & biome hazards once per 60Hz frame)
+    // 7. 3-Phase Match, Anomaly Twist & Raid Director (Single 60Hz World Authority!)
     const prevPhase = this.matchDirector.phase;
     this.matchDirector.update(dt, this.world, this.squad, this.enemyDirector, this.mechSystem, events);
     if (this.matchDirector.phase !== prevPhase) {
@@ -1205,21 +1579,113 @@ export class IronboundGameClient {
       );
     }
 
-    // Process emitted gameplay events for HUD feedback
     this._processSimulationEvents(events);
 
-    // Camera follow active body (mech or infantry)
     const camAnchor = pilotedMech || this.player;
     this.renderer?.updateCamera(camAnchor.x, camAnchor.y, dt, this.world.width, this.world.height);
 
-    // WebSocket Co-op State Relay
     this._tickMultiplayerSync(dt);
 
     if (this.input.endFrame) this.input.endFrame();
 
-    // Check Match Conclusion
     if (this.matchDirector.matchOutcome) {
       this._finishMatch(this.matchDirector.matchOutcome);
+    }
+  }
+
+  _updateFlickRadialWheel() {
+    if (!this.doc) return;
+    const wheelEl = this._el('stratagemWheel');
+    if (!wheelEl) return;
+
+    if (this.input.stratagemWheelHeld) {
+      wheelEl.classList.remove('hidden');
+      const flick = typeof this.input.getRadialFlickSector === 'function'
+        ? this.input.getRadialFlickSector(4)
+        : null;
+      const slices = this.doc.querySelectorAll('.radial-slice');
+      slices.forEach((s, idx) => s.classList.toggle('highlighted', Boolean(flick?.active && flick.sectorIndex === idx)));
+    } else {
+      const releasedSector = typeof this.input.consumeRadialFlickRelease === 'function'
+        ? this.input.consumeRadialFlickRelease()
+        : -1;
+      if (releasedSector >= 0 && releasedSector < RADIAL_STRATAGEMS.length) {
+        wheelEl.classList.add('hidden');
+        this._executeStratagemOrTool(RADIAL_STRATAGEMS[releasedSector]);
+      } else if (!wheelEl.dataset.sticky) {
+        wheelEl.classList.add('hidden');
+      }
+    }
+  }
+
+  _cycleSubGadget() {
+    if (!this.player) return;
+    const subList = ROLES?.[this.player.roleId]?.subGadgets;
+    if (!Array.isArray(subList) || subList.length === 0) return;
+    this.subGadgetIndex = (this.subGadgetIndex + 1) % subList.length;
+    const selected = subList[this.subGadgetIndex];
+    const id = typeof selected === 'string' ? selected : (selected.id || selected.name);
+    this.player.selectedSubGadget = id;
+    this.audio.playUiClick();
+    const lbl = this._el('hudSubGadgetLabel');
+    if (lbl) lbl.textContent = `[C] MODE: ${String(id).toUpperCase()}`;
+    this._pushCaption('subgadget', `[TACTICAL]: Sub-gadget switched to ${id}.`);
+  }
+
+  _handleContrabandAction() {
+    if (!this.player || !this.world) return;
+    // 1. Try looting nearest Contraband Prototype Crate (Orbital Pod or Slain Enemy/HVT Drop!)
+    if (typeof this.world.pickupNearestCrate === 'function') {
+      const crate = this.world.pickupNearestCrate(this.player, 68);
+      if (crate) {
+        if (typeof this.player.equipTempWeapon === 'function') {
+          this.player.equipTempWeapon(
+            crate.weaponId,
+            crate.remainingAmmo ?? crate.durabilityShots,
+            crate.remainingTimer ?? crate.burnInSeconds
+          );
+        }
+        if (typeof this.audio.playContrabandLoot === 'function') {
+          this.audio.playContrabandLoot(Boolean(crate.isMythic));
+        }
+        this.renderer?.addFloatingText(
+          this.player.x,
+          this.player.y - 28,
+          `★ LOOTED ${crate.weaponName || crate.weaponId}!`,
+          '#C084FC',
+          1.3
+        );
+        this._pushCaption('aegis:loot', `[A.E.G.I.S.]: Volatile Contraband ${crate.weaponId} equipped! Full-loot if downed.`);
+        return;
+      }
+    }
+
+    // 2. Otherwise toggle between Base Weapon & Equipped Volatile Temporary Weapon
+    if (this.player.tempWeapon && typeof this.player.toggleTempWeapon === 'function') {
+      this.player.toggleTempWeapon();
+      this.audio.playUiClick();
+      this.renderer?.addFloatingText(
+        this.player.x,
+        this.player.y - 22,
+        this.player.useTempWeaponActive ? `★ ${this.player.tempWeapon.name}` : 'BASE WEAPON',
+        this.player.useTempWeaponActive ? '#C084FC' : '#E2E8F0',
+        0.9
+      );
+    }
+  }
+
+  _triggerOmegaWager(events = []) {
+    if (!this.matchDirector || this.matchDirector.phase < 3 || this.matchDirector.omegaWagerActive) return;
+    if (typeof this.matchDirector.triggerOmegaWager === 'function') {
+      const ok = this.matchDirector.triggerOmegaWager(this.world, this.enemyDirector, events);
+      if (ok) {
+        if (typeof this.audio.playOmegaWager === 'function') this.audio.playOmegaWager();
+        this.renderer?.addShake(14);
+        this._pushCaption(
+          'aegis:omega',
+          '[PROTOCOL OMEGA WAGER]: 2.5x DOUBLE-OR-NOTHING ACTIVE! Hold 30s against Elite Hunters!'
+        );
+      }
     }
   }
 
@@ -1228,6 +1694,9 @@ export class IronboundGameClient {
       if (!ev || !ev.type) continue;
       if (ev.type === 'COMBO_TRIGGERED' || ev.comboName) {
         this.matchDirector.stats.combosTriggered += 1;
+        if (ev.bonusTWatts > 0 && this.mechSystem) {
+          this.mechSystem.earnTWatts('PLAYER', ev.bonusTWatts);
+        }
         const label = `COMBO: ${(ev.comboName || ev.name || ev.type).toUpperCase()}`;
         const toast = this._el('hudComboToast');
         if (toast) {
@@ -1236,6 +1705,16 @@ export class IronboundGameClient {
           this.comboToastTimer = 2.8;
         }
         this.renderer?.addFloatingText(this.player.x, this.player.y - 34, label, '#22D3EE', 1.3);
+      } else if (ev.type === 'ANOMALY_TRIGGERED' || ev.anomalyId) {
+        if (typeof this.audio.playAnomalyAlert === 'function') this.audio.playAnomalyAlert();
+        const aName = ev.name || ev.anomalyId || 'BLACK-SWAN ANOMALY';
+        this._pushCaption('aegis:anomaly', `[ANOMALY ALERT]: ${aName} — ${ev.headline || 'Tactical conditions shifting!'}`);
+      } else if (ev.type === 'CONTRABAND_DROPPED' && this.world && typeof this.world.spawnContrabandCrate === 'function') {
+        this.world.spawnContrabandCrate(ev.crate || ev);
+      } else if (ev.type === 'RODEO_BREACH_COMPLETE') {
+        this._matchRodeos += 1;
+        this.renderer?.addShake(12);
+        this.renderer?.addFloatingText(this.player.x, this.player.y - 26, 'RODEO HATCH BREACH! 1,100 TRUE DMG', '#F59E0B', 1.3);
       } else if (ev.type === 'ZPC_EXTRACTED_FROM_VAULT') {
         this._pushCaption('aegis:zpc', '[A.E.G.I.S.]: Zero-Point Core secured! Escort carrier to extraction.');
       } else if (ev.type === 'BUNKER_OPENED') {
@@ -1274,6 +1753,8 @@ export class IronboundGameClient {
       mechs: this.mechSystem.getActiveFrames('PLAYER'),
       world: this.world,
       ballistics: this.ballistics,
+      constructType: this.player.selectedSubGadget,
+      stratagem: this.player.selectedSubGadget,
     });
     if (used) {
       this.audio.playUiClick();
@@ -1290,7 +1771,21 @@ export class IronboundGameClient {
 
   _handleContextualInteract(events) {
     if (!this.player || !this.world) return;
-    // 1. Revive downed nearby ally
+
+    // 1. Player Rodeo Hatch Breach / Cyber-Hijack on nearby enemy mech!
+    const enemyMechs = this.mechSystem.getActiveFrames().filter((m) => (m.hijackedTeam || m.team) !== 'PLAYER');
+    if (typeof this.mechSystem.tryPlayerRodeoOrHijack === 'function' && enemyMechs.length > 0) {
+      const rodeoRes = this.mechSystem.tryPlayerRodeoOrHijack(this.player, enemyMechs, events, this.world);
+      if (rodeoRes && rodeoRes.ok) {
+        this._matchRodeos += 1;
+        this.audio.playExplosion(0.75);
+        this.renderer?.addShake(12);
+        this._pushCaption('aegis:rodeo', `[A.E.G.I.S.]: ${rodeoRes.action || 'RODEO BREACH'} executed on hostile chassis!`);
+        return;
+      }
+    }
+
+    // 2. Revive downed nearby ally
     const downed = this.squad.find(
       (a) => a.id !== this.player.id && a.alive && a.downed && Math.hypot(a.x - this.player.x, a.y - this.player.y) < 55
     );
@@ -1301,7 +1796,7 @@ export class IronboundGameClient {
       return;
     }
 
-    // 2. Trigger interactive stage hazard (e.g. Tartarus Molten Slag Valve)
+    // 3. Trigger interactive stage hazard valve
     if (typeof this.world.triggerHazard === 'function') {
       for (const h of this.world.hazards || []) {
         if (Math.hypot((h.x || 0) - this.player.x, (h.y || 0) - this.player.y) < 120) {
@@ -1317,7 +1812,6 @@ export class IronboundGameClient {
     if (!this.player || !this.mechSystem || !this.world) return;
     const playerMechs = this.mechSystem.getActiveFrames('PLAYER');
 
-    // 1. Disembark if currently piloting a Vanguard Frame
     if (this.player.inMechId) {
       const current = playerMechs.find((m) => m.id === this.player.inMechId);
       if (current) {
@@ -1328,7 +1822,6 @@ export class IronboundGameClient {
       return;
     }
 
-    // 2. Embark nearby friendly unpiloted Vanguard Frame
     const nearby = playerMechs.find(
       (m) => !m.autonomous && m.crew.length < m.crewCapacity && Math.hypot(m.x - this.player.x, m.y - this.player.y) <= 85
     );
@@ -1343,12 +1836,10 @@ export class IronboundGameClient {
       return;
     }
 
-    // 3. Call in Orbital Vanguard Frame Drop!
     let targetType = String(forcedFrameType || this.profile.equippedFrame || 'BULWARK').toUpperCase();
     const hasCmd = this.squad.some((s) => s.alive && s.roleId === 'COMMANDER');
     let check = this.mechSystem.getDeployCheck('PLAYER', targetType, this.matchDirector.phase, { hasCommander: hasCmd });
 
-    // Helpful fallback: if Phase 1 blocks heavy frames and player has 300 T-W, offer/deploy Phase-1-legal Goliath!
     if (!check.allowed && check.reason === 'PHASE_1_HEAVY_ORBITAL_JAMMED') {
       const goliathCheck = this.mechSystem.getDeployCheck('PLAYER', 'GOLIATH', 1, { hasCommander: hasCmd });
       if (goliathCheck.allowed) {
@@ -1365,10 +1856,12 @@ export class IronboundGameClient {
 
     const dropX = this.player.x + Math.cos(this.player.angle) * 68;
     const dropY = this.player.y + Math.sin(this.player.angle) * 68;
+    const equippedModuleIds = Object.values(this.profile.equippedHangarModules?.[targetType] || {});
     const frame = this.mechSystem.deployFrame('PLAYER', targetType, dropX, dropY, {
       phase: this.matchDirector.phase,
       hasCommander: hasCmd,
       world: this.world,
+      hangarModules: equippedModuleIds,
     });
 
     if (frame) {
@@ -1405,9 +1898,7 @@ export class IronboundGameClient {
               : 'TACTICAL AI LINK';
         }
       }
-    } catch (_err) {
-      // Seamless local tactical fallback
-    }
+    } catch (_err) {}
   }
 
   _triggerBrowserVoiceRecognition() {
@@ -1427,9 +1918,7 @@ export class IronboundGameClient {
       this._pushCaption('aegis:ptt', '[PTT LISTENING...]: Speak tactical directive...');
       rec.onresult = (ev) => {
         const transcript = ev.results?.[0]?.[0]?.transcript || '';
-        if (transcript) {
-          this.sendAegisTacticalCommand(transcript);
-        }
+        if (transcript) this.sendAegisTacticalCommand(transcript);
       };
       rec.start();
     } catch (_e) {
@@ -1459,9 +1948,7 @@ export class IronboundGameClient {
           toolName = data.toolCall?.name || data.action;
           caption = data.caption;
         }
-      } catch (_err) {
-        // Fallback to local parser below
-      }
+      } catch (_err) {}
     }
 
     if (!toolName) {
@@ -1492,8 +1979,7 @@ export class IronboundGameClient {
       }
       this.orbitalCooldown = 14;
       const priority =
-        allHostiles.find((e) => e.isBoss || e.statusEffects?.laserPaintedTimer > 0) ||
-        allHostiles[0];
+        allHostiles.find((e) => e.isBoss || e.statusEffects?.laserPaintedTimer > 0) || allHostiles[0];
       const sx = priority ? priority.x : (this.input.mouse.worldX || this.player.x + 140);
       const sy = priority ? priority.y : (this.input.mouse.worldY || this.player.y);
 
@@ -1510,6 +1996,9 @@ export class IronboundGameClient {
       this._pushCaption('aegis:strike', serverCaption || '[A.E.G.I.S.]: Tungsten rod impact confirmed. Target zone glassed.');
       this._sendWsEvent({ type: 'orbital_strike', x: sx, y: sy });
     } else if (key.includes('SCAN') || key.includes('THREAT')) {
+      if (this.world && typeof this.world.triggerLidarSweep === 'function') {
+        this.world.triggerLidarSweep(this.player.x, this.player.y, 950, 10.0);
+      }
       let count = 0;
       for (const h of allHostiles) {
         if (h.cloaked) h.cloaked = false;
@@ -1520,7 +2009,7 @@ export class IronboundGameClient {
       }
       this.audio.playUiClick();
       this.renderer?.addEffect({ type: 'ring', x: this.player.x, y: this.player.y, radius: 420, color: '#22D3EE', duration: 0.7 });
-      this._pushCaption('aegis:scan', serverCaption || `[A.E.G.I.S.]: LIDAR sweep complete. ${count} hostiles laser-painted (+65% Painted Sky crit ready).`);
+      this._pushCaption('aegis:scan', serverCaption || `[A.E.G.I.S.]: LIDAR sweep pierced Fog-of-War. ${count} hostiles painted (+65% Painted Sky).`);
     } else if (key.includes('MECH') || key.includes('DEPLOY')) {
       this._handleMechAction();
     } else if (key.includes('SHIELD') || key.includes('REROUTE') || key.includes('TELEMETRY')) {
@@ -1537,7 +2026,7 @@ export class IronboundGameClient {
   }
 
   _pushCaption(id, text) {
-    // 3-Row Rolling Captions Buffer keyed by transcript_id:source
+    this.aegisIdleTimer = 0;
     const existingIdx = this.rollingCaptions.findIndex((c) => c.id === id);
     if (existingIdx >= 0) {
       this.rollingCaptions[existingIdx].text = text;
@@ -1614,7 +2103,7 @@ export class IronboundGameClient {
     if (!this.ws || this.ws.readyState !== 1 || !this.player) return;
     this.wsBroadcastTimer -= dt;
     if (this.wsBroadcastTimer <= 0) {
-      this.wsBroadcastTimer = 0.05; // 20Hz network state snapshot over 60Hz server hub
+      this.wsBroadcastTimer = 0.05;
       this._sendWsEvent({
         type: 'state',
         x: Math.round(this.player.x),
@@ -1635,7 +2124,7 @@ export class IronboundGameClient {
   }
 
   // ==========================================================================
-  // HUD RENDERING & POST-MATCH DEBRIEF
+  // HUD RENDERING & SIGNED POST-MATCH DEBRIEF (v2.0)
   // ==========================================================================
   renderFrame() {
     if (!this.renderer || !this.world || !this.player) return;
@@ -1669,24 +2158,40 @@ export class IronboundGameClient {
       if (el) el.textContent = val;
     };
 
-    // Top Center Phase & Timer
     setTxt('hudPhaseName', (md.phaseName || `PHASE ${md.phase}`).toUpperCase());
     const timerSec = md.escapeRunActive ? md.escapeRemainingSec : md.phaseRemainingSec;
     setTxt('hudPhaseClock', formatClock(timerSec));
     setTxt('hudThreatCounter', `HOSTILES: ${allEnemies.length}`);
 
-    // Extraction Hold Bar
+    // Active Black-Swan Anomaly Banner
+    const anomBanner = this._el('hudAnomalyBanner');
+    const activeAnoms = (md.activeAnomalies || []).filter((a) => a && a.active !== false);
+    if (anomBanner) {
+      anomBanner.classList.toggle('hidden', activeAnoms.length === 0);
+      if (activeAnoms.length > 0) {
+        const top = activeAnoms[activeAnoms.length - 1];
+        setTxt('hudAnomalyTitle', `${top.name || top.id} (${Math.ceil(top.remainingSec || 0)}s)`);
+      }
+    }
+
+    // Phase 3 Double-or-Nothing Omega Wager Prompt
+    const omegaBtn = this._el('hudOmegaWagerBtn');
+    if (omegaBtn) {
+      const canWager = md.phase >= 3 && !md.omegaWagerActive && md.mode === 'PVPVE';
+      omegaBtn.classList.toggle('hidden', !canWager);
+    }
+
     const extBanner = this._el('hudExtractionBanner');
     if (extBanner) {
       extBanner.classList.toggle('hidden', !md.extractionActive);
       if (md.extractionActive) {
+        setTxt('hudExtractLabel', md.omegaWagerActive ? '☠ OMEGA 2.5x EXTRACTION HOLD:' : 'DROPSHIP EXTRACTION HOLD:');
         const fill = this._el('hudExtractFill');
         if (fill) fill.style.width = `${Math.round((md.extractionProgress || 0) * 100)}%`;
         setTxt('hudExtractTime', `${Math.max(0, md.extractionTimer).toFixed(1)}s`);
       }
     }
 
-    // Apex Boss Bar
     const liveBoss = (this.enemyDirector.bosses || []).find((b) => b && b.alive);
     const bossBar = this._el('hudBossBar');
     if (bossBar) {
@@ -1700,7 +2205,6 @@ export class IronboundGameClient {
       }
     }
 
-    // Top Right Objectives & Carried Loot
     setTxt('hudStageLabel', this.world.name.toUpperCase());
     const objBox = this._el('hudObjectivesList');
     if (objBox) {
@@ -1715,12 +2219,36 @@ export class IronboundGameClient {
     setTxt('hudLootScrap', String(totalScrap));
     setTxt('hudLootAc', String(md.stats.aegisCreditsFound || 0));
 
-    // Center Coolant Purge Alert (90-99% Heat Window!)
+    // Center Prompts: Coolant Purge, Nearby Contraband Crate [G], Nearby Enemy Mech Rodeo [F]
     const heat = Math.round(pilotedMech ? (pilotedMech.heat || 0) : (p.heat || 0));
     const inPurge = !pilotedMech && heat >= 90 && heat <= 99 && !p.overheated;
     this._el('hudPurgePrompt')?.classList.toggle('hidden', !inPurge);
 
-    // Bottom Left Allies & Vitals
+    const nearCrate = (this.world.lootCrates || []).some(
+      (c) => c && !c.looted && !c.pickedUp && Math.hypot(c.x - p.x, c.y - p.y) <= 72
+    );
+    this._el('hudContrabandPrompt')?.classList.toggle('hidden', !nearCrate);
+
+    const nearEnemyMech = !pilotedMech && this.mechSystem.getActiveFrames().some(
+      (m) => (m.hijackedTeam || m.team) !== 'PLAYER' && Math.hypot(m.x - p.x, m.y - p.y) <= 72
+    );
+    this._el('hudInteractPrompt')?.classList.toggle('hidden', !nearEnemyMech);
+
+    // Volatile Temporary Contraband Weapon HUD Bar
+    const tempBar = this._el('hudTempWeaponBar');
+    if (tempBar) {
+      const hasTemp = Boolean(p.tempWeapon && (p.tempAmmo ?? 1) > 0 && (p.tempBurnTimer ?? 1) > 0);
+      tempBar.classList.toggle('hidden', !hasTemp);
+      if (hasTemp) {
+        tempBar.classList.toggle('active-exotic', Boolean(p.useTempWeaponActive));
+        setTxt('hudTempWpnName', `★ [G] ${p.tempWeapon.name || p.tempWeapon.id}${p.useTempWeaponActive ? ' [ACTIVE]' : ''}`);
+        setTxt('hudTempWpnStats', `${p.tempAmmo ?? 0} SHOTS // ${Math.ceil(p.tempBurnTimer ?? 0)}s`);
+        const maxT = p.tempWeapon.burnInSeconds || 90;
+        const fill = this._el('hudTempBurnFill');
+        if (fill) fill.style.width = `${Math.max(0, Math.min(100, ((p.tempBurnTimer ?? maxT) / maxT) * 100))}%`;
+      }
+    }
+
     const alliesEl = this._el('hudAlliesStack');
     if (alliesEl) {
       alliesEl.innerHTML = this.squad
@@ -1750,6 +2278,7 @@ export class IronboundGameClient {
       if (armFill) armFill.style.width = `${Math.max(0, (p.armorHp / Math.max(1, p.maxArmorHp || 100)) * 100)}%`;
     }
 
+    setTxt('hudEncumbranceTag', (p.zpcCarried || 0) > 0 ? `(-${p.zpcCarried * 10}% ZPC)` : '');
     setTxt('hudHeatPct', `${heat}%`);
     const heatFill = this._el('hudHeatFill');
     if (heatFill) {
@@ -1759,7 +2288,6 @@ export class IronboundGameClient {
     const stamFill = this._el('hudStaminaFill');
     if (stamFill) stamFill.style.width = `${Math.max(0, p.stamina ?? 100)}%`;
 
-    // Bottom Right Weapon, Abilities & T-Watt Mech Banner
     const frameKey = this.profile.equippedFrame || 'BULWARK';
     const hasCmd = this.squad.some((s) => s.alive && s.roleId === 'COMMANDER');
     const cost = this.mechSystem.getFrameCost(frameKey, hasCmd);
@@ -1777,10 +2305,21 @@ export class IronboundGameClient {
       }
     }
 
-    const wpn = pilotedMech ? pilotedMech.primaryWeapon : p.weapon;
-    setTxt('hudWeaponName', (wpn?.name || 'WEAPON').toUpperCase());
-    setTxt('hudWeaponAp', `AP${wpn?.ap || 2} // 0–25m HITSCAN`);
-    setTxt('hudAmmoMag', pilotedMech ? 'INF' : (p.reloading ? 'RLD' : String(p.ammo ?? 30)));
+    const activeWpn = pilotedMech
+      ? pilotedMech.primaryWeapon
+      : (p.useTempWeaponActive && p.tempWeapon ? p.tempWeapon : p.weapon);
+    setTxt('hudWeaponName', (activeWpn?.name || 'WEAPON').toUpperCase());
+    setTxt('hudWeaponAp', `AP${activeWpn?.ap || 2} // ${p.useTempWeaponActive && p.tempWeapon ? 'EXOTIC VOLATILE' : '0–25m HITSCAN'}`);
+    setTxt(
+      'hudAmmoMag',
+      pilotedMech
+        ? 'INF'
+        : p.useTempWeaponActive && p.tempWeapon
+          ? String(p.tempAmmo ?? 0)
+          : p.reloading
+            ? 'RLD'
+            : String(p.ammo ?? 30)
+    );
 
     const roleSpec = ROLES[p.roleId] || {};
     const cds = p.abilityCooldowns || { q: 0, e: 0, ultimate: 0 };
@@ -1792,19 +2331,63 @@ export class IronboundGameClient {
     setTxt('hudAbilUltCd', cds.ultimate > 0 ? `${Math.ceil(cds.ultimate)}s` : 'RDY');
   }
 
-  _finishMatch(outcome) {
+  async _finishMatch(outcome) {
     if (!this.inMatch) return;
     this.inMatch = false;
     this.input.detach();
 
+    const isVip = typeof this.profileManager.isVipActive === 'function' && this.profileManager.isVipActive();
     const stats = this.matchDirector.collectSquadStats(this.squad, this.mechSystem);
-    const rewards = this.matchDirector.lastRewards || this.matchDirector.computeMatchRewards(outcome, stats);
+    const rewards =
+      this.matchDirector.lastRewards ||
+      this.matchDirector.computeMatchRewards(outcome, stats, { isVipPrime: isVip });
+
+    // Bank unspent extracted Temporary Prototype Weapon back into Contraband Locker!
+    if (rewards.victory && this.player?.tempWeapon && (this.player.tempAmmo || 0) > 0) {
+      if (typeof this.profileManager.bankExtractedTempWeapon === 'function') {
+        this.profileManager.bankExtractedTempWeapon(this.player.tempWeapon.id, this.player.tempAmmo);
+      }
+    }
+
+    // Evaluate Daily Tactical Contracts
+    if (typeof this.profileManager.evaluateContracts === 'function') {
+      this.profileManager.evaluateContracts({
+        ...stats,
+        outcome,
+        purgesCompleted: this._matchPurges,
+        rodeoBreaches: this._matchRodeos,
+        extractedWithContraband: Boolean(rewards.victory && this.player?.tempWeapon),
+        omegaWagerWon: Boolean(rewards.victory && this.matchDirector.omegaWagerActive),
+      });
+    }
+
     const applied = this.profileManager.applyMatchRewards({
       ...rewards,
       frameId: this.profile.equippedFrame,
     });
-    if (this.serverOnline) {
-      this.profileManager.syncWithServer('');
+
+    // Server-Authoritative Signed Match Receipt when online!
+    let receiptVerified = false;
+    if (this.serverOnline && typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/match/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            operatorName: this.profile.operatorName,
+            stageId: this.selectedStageId,
+            outcome,
+            durationSec: Math.max(15, Math.round(this.matchDirector.elapsedSec || 60)),
+            stats,
+            omegaWagerWon: Boolean(rewards.victory && this.matchDirector.omegaWagerActive),
+            isVipPrime: isVip,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          receiptVerified = Boolean(data.receipt?.signature || data.signature);
+        }
+      } catch (_e) {}
     }
 
     if (!this.doc) return;
@@ -1816,13 +2399,17 @@ export class IronboundGameClient {
       outcome === 'RAID_CLEARED'
         ? 'ENDGAME RAID CLEARED — ARCHON-ZERO SHATTERED!'
         : win
-          ? 'ORBITAL EXTRACTION SUCCESSFUL'
-          : 'SQUAD WIPED — 35% BLACKBOX INSURANCE RECOVERED';
+          ? (this.matchDirector.omegaWagerActive ? '☠ OMEGA WAGER WON (2.5x HAUL!)' : 'ORBITAL EXTRACTION SUCCESSFUL')
+          : `SQUAD WIPED — ${isVip ? '50% VIP' : '35%'} BLACKBOX INSURANCE RECOVERED`;
     this._el('debriefOutcomeTitle').className = win ? 'emerald-text' : 'crimson-text';
     this._el('debriefStageName').textContent = this.world?.name || this.selectedStageId.toUpperCase();
+    const recBadge = this._el('debriefReceiptBadge');
+    if (recBadge) {
+      recBadge.textContent = receiptVerified ? 'HMAC RECEIPT: SERVER VERIFIED' : 'LOCAL LEDGER SAVED';
+    }
     this._el('debriefSubtitle').textContent = win
-      ? '100% of extracted Zero-Point Cores, Salvage Scrap, and War Medals transferred to Aegis Carrier Hangar.'
-      : 'Physical Zero-Point Cores lost in orbital collapse; Blackbox Telemetry Pod recovered 35% Salvage Scrap & 100% Combat XP.';
+      ? '100% of extracted Zero-Point Cores, Salvage Scrap, War Medals & Contraband Prototypes transferred to Hangar.'
+      : `Physical Zero-Point Cores lost; Blackbox Pod recovered ${isVip ? '50% (VIP Prime)' : '35%'} Salvage Scrap & 100% Combat XP.`;
 
     const grid = this._el('debriefLedgerGrid');
     if (grid) {
@@ -1843,7 +2430,6 @@ export function createGameClient(doc = typeof document !== 'undefined' ? documen
   return new IronboundGameClient(doc);
 }
 
-// Auto-boot only inside a real browser DOM environment
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {

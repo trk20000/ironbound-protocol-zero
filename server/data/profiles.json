@@ -268,5 +268,373 @@
     "matchHistory": [],
     "achievements": [],
     "updatedAt": "2026-12-31T13:56:01.981Z"
+  },
+  "v2_audit_op_1798749722477": {
+    "operatorId": "v2_audit_op_1798749722477",
+    "operatorName": "v2_audit_op_1798749722477",
+    "xp": 2000,
+    "rank": 2,
+    "roleLevels": {
+      "BREACHER": 1,
+      "ENGINEER": 1,
+      "RECON": 1,
+      "COMMANDER": 1
+    },
+    "currencies": {
+      "salvageScrap": 3100,
+      "zeroPointCores": 5,
+      "aegisCredits": 1250,
+      "warMedals": 76
+    },
+    "weeklyEarnedAC": 50,
+    "vipActive": true,
+    "contrabandTokens": 5,
+    "mythicRelicShards": 1,
+    "mutatorKeys": 0,
+    "contrabandLocker": [],
+    "equippedContrabandId": null,
+    "unlockedMythicRelics": [],
+    "stagesCleared": [
+      "syndicate_vault"
+    ],
+    "omegaWagersWon": 1,
+    "contrabandStolenExtractions": 0,
+    "selectedRole": "COMMANDER",
+    "equippedAttachments": {},
+    "equippedFrame": "BULWARK",
+    "unlockedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedSkins": {},
+    "battleScars": {
+      "BULWARK": 0,
+      "STRIDER": 0,
+      "ANVIL": 0,
+      "GOLIATH": 0
+    },
+    "unlockedWarbonds": [
+      "wb_protocol_initiate"
+    ],
+    "claimedWarbondNodes": {},
+    "ownedCosmetics": [
+      "cos_sovereign_archon_aura",
+      "voice_aegis_prime"
+    ],
+    "ownedStoreCosmetics": [
+      "cos_sovereign_archon_aura",
+      "voice_aegis_prime"
+    ],
+    "rankedSR": 1088,
+    "regimentContribution": 0,
+    "matchHistory": [
+      {
+        "receiptId": "rcpt_2bc13cf4f94d",
+        "timestamp": "2026-12-31T20:42:02.542Z",
+        "stageId": "syndicate_vault",
+        "outcome": "EXTRACTED",
+        "omegaWagerWon": true,
+        "vipApplied": true,
+        "xpGranted": 2000,
+        "scrapGranted": 2500,
+        "zpcGranted": 3,
+        "acGranted": 50,
+        "warMedalsGranted": 31,
+        "srDelta": 88,
+        "rankedSR": 1088
+      }
+    ],
+    "achievements": [],
+    "updatedAt": "2026-12-31T20:42:02.542Z"
+  },
+  "v2_audit_op_1798749903120": {
+    "operatorId": "v2_audit_op_1798749903120",
+    "operatorName": "v2_audit_op_1798749903120",
+    "xp": 2000,
+    "rank": 2,
+    "roleLevels": {
+      "BREACHER": 1,
+      "ENGINEER": 1,
+      "RECON": 1,
+      "COMMANDER": 1
+    },
+    "currencies": {
+      "salvageScrap": 3100,
+      "zeroPointCores": 5,
+      "aegisCredits": 1250,
+      "warMedals": 76
+    },
+    "weeklyEarnedAC": 50,
+    "vipActive": true,
+    "contrabandTokens": 5,
+    "mythicRelicShards": 1,
+    "mutatorKeys": 0,
+    "contrabandLocker": [
+      {
+        "instanceId": "cb_ef355ff6",
+        "weaponId": "XR99_SINGULARITY",
+        "durabilityShots": 9,
+        "source": "PVP_FULL_LOOT_STEAL",
+        "bankedAt": "2026-12-31T20:45:03.199Z"
+      }
+    ],
+    "equippedContrabandId": null,
+    "unlockedMythicRelics": [],
+    "stagesCleared": [
+      "syndicate_vault"
+    ],
+    "omegaWagersWon": 1,
+    "contrabandStolenExtractions": 1,
+    "selectedRole": "COMMANDER",
+    "equippedAttachments": {},
+    "equippedFrame": "BULWARK",
+    "unlockedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedSkins": {},
+    "battleScars": {
+      "BULWARK": 0,
+      "STRIDER": 0,
+      "ANVIL": 0,
+      "GOLIATH": 0
+    },
+    "unlockedWarbonds": [
+      "wb_protocol_initiate"
+    ],
+    "claimedWarbondNodes": {},
+    "ownedCosmetics": [
+      "cos_sovereign_archon_aura",
+      "voice_aegis_prime"
+    ],
+    "ownedStoreCosmetics": [
+      "cos_sovereign_archon_aura",
+      "voice_aegis_prime"
+    ],
+    "rankedSR": 1088,
+    "regimentContribution": 0,
+    "matchHistory": [
+      {
+        "receiptId": "rcpt_9a1ee474fc00",
+        "timestamp": "2026-12-31T20:45:03.199Z",
+        "stageId": "syndicate_vault",
+        "outcome": "EXTRACTED",
+        "omegaWagerWon": true,
+        "vipApplied": true,
+        "xpGranted": 2000,
+        "scrapGranted": 2500,
+        "zpcGranted": 3,
+        "acGranted": 50,
+        "warMedalsGranted": 31,
+        "srDelta": 88,
+        "rankedSR": 1088
+      }
+    ],
+    "achievements": [],
+    "updatedAt": "2026-12-31T20:45:03.199Z"
+  },
+  "v2_audit_op_1798749937424": {
+    "operatorId": "v2_audit_op_1798749937424",
+    "operatorName": "v2_audit_op_1798749937424",
+    "xp": 2000,
+    "rank": 2,
+    "roleLevels": {
+      "BREACHER": 1,
+      "ENGINEER": 1,
+      "RECON": 1,
+      "COMMANDER": 1
+    },
+    "currencies": {
+      "salvageScrap": 3100,
+      "zeroPointCores": 5,
+      "aegisCredits": 1250,
+      "warMedals": 76
+    },
+    "weeklyEarnedAC": 50,
+    "vipActive": true,
+    "contrabandTokens": 5,
+    "mythicRelicShards": 1,
+    "mutatorKeys": 0,
+    "contrabandLocker": [
+      {
+        "instanceId": "cb_3ed410ca",
+        "weaponId": "XR99_SINGULARITY",
+        "durabilityShots": 9,
+        "source": "PVP_FULL_LOOT_STEAL",
+        "bankedAt": "2026-12-31T20:45:37.507Z"
+      }
+    ],
+    "equippedContrabandId": null,
+    "unlockedMythicRelics": [],
+    "stagesCleared": [
+      "syndicate_vault"
+    ],
+    "omegaWagersWon": 1,
+    "contrabandStolenExtractions": 1,
+    "selectedRole": "COMMANDER",
+    "equippedAttachments": {},
+    "equippedFrame": "BULWARK",
+    "unlockedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedSkins": {},
+    "battleScars": {
+      "BULWARK": 0,
+      "STRIDER": 0,
+      "ANVIL": 0,
+      "GOLIATH": 0
+    },
+    "unlockedWarbonds": [
+      "wb_protocol_initiate"
+    ],
+    "claimedWarbondNodes": {},
+    "ownedCosmetics": [
+      "cos_sovereign_archon_aura",
+      "voice_aegis_prime"
+    ],
+    "ownedStoreCosmetics": [
+      "cos_sovereign_archon_aura",
+      "voice_aegis_prime"
+    ],
+    "rankedSR": 1088,
+    "regimentContribution": 0,
+    "matchHistory": [
+      {
+        "receiptId": "rcpt_025f7053d2dd",
+        "timestamp": "2026-12-31T20:45:37.507Z",
+        "stageId": "syndicate_vault",
+        "outcome": "EXTRACTED",
+        "omegaWagerWon": true,
+        "vipApplied": true,
+        "xpGranted": 2000,
+        "scrapGranted": 2500,
+        "zpcGranted": 3,
+        "acGranted": 50,
+        "warMedalsGranted": 31,
+        "srDelta": 88,
+        "rankedSR": 1088
+      }
+    ],
+    "achievements": [],
+    "updatedAt": "2026-12-31T20:45:37.507Z"
+  },
+  "v2_audit_op_1798750009979": {
+    "operatorId": "v2_audit_op_1798750009979",
+    "operatorName": "v2_audit_op_1798750009979",
+    "xp": 2000,
+    "rank": 2,
+    "roleLevels": {
+      "BREACHER": 1,
+      "ENGINEER": 1,
+      "RECON": 1,
+      "COMMANDER": 1
+    },
+    "currencies": {
+      "salvageScrap": 3100,
+      "zeroPointCores": 5,
+      "aegisCredits": 1250,
+      "warMedals": 76
+    },
+    "weeklyEarnedAC": 50,
+    "vipActive": true,
+    "contrabandTokens": 5,
+    "mythicRelicShards": 1,
+    "mutatorKeys": 0,
+    "contrabandLocker": [
+      {
+        "instanceId": "cb_39da4a67",
+        "weaponId": "XR99_SINGULARITY",
+        "durabilityShots": 9,
+        "source": "PVP_FULL_LOOT_STEAL",
+        "bankedAt": "2026-12-31T20:46:50.049Z"
+      }
+    ],
+    "equippedContrabandId": null,
+    "unlockedMythicRelics": [],
+    "stagesCleared": [
+      "syndicate_vault"
+    ],
+    "omegaWagersWon": 1,
+    "contrabandStolenExtractions": 1,
+    "selectedRole": "COMMANDER",
+    "equippedAttachments": {},
+    "equippedFrame": "BULWARK",
+    "unlockedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedHangarModules": {
+      "BULWARK": [],
+      "STRIDER": [],
+      "ANVIL": [],
+      "GOLIATH": []
+    },
+    "equippedSkins": {},
+    "battleScars": {
+      "BULWARK": 0,
+      "STRIDER": 0,
+      "ANVIL": 0,
+      "GOLIATH": 0
+    },
+    "unlockedWarbonds": [
+      "wb_protocol_initiate"
+    ],
+    "claimedWarbondNodes": {},
+    "ownedCosmetics": [
+      "cos_sovereign_archon_aura",
+      "voice_aegis_prime"
+    ],
+    "ownedStoreCosmetics": [
+      "cos_sovereign_archon_aura",
+      "voice_aegis_prime"
+    ],
+    "rankedSR": 1088,
+    "regimentContribution": 0,
+    "matchHistory": [
+      {
+        "receiptId": "rcpt_967bc85d5e6e",
+        "timestamp": "2026-12-31T20:46:50.049Z",
+        "stageId": "syndicate_vault",
+        "outcome": "EXTRACTED",
+        "omegaWagerWon": true,
+        "vipApplied": true,
+        "xpGranted": 2000,
+        "scrapGranted": 2500,
+        "zpcGranted": 3,
+        "acGranted": 50,
+        "warMedalsGranted": 31,
+        "srDelta": 88,
+        "rankedSR": 1088
+      }
+    ],
+    "achievements": [],
+    "updatedAt": "2026-12-31T20:46:50.049Z"
   }
 }

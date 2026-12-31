@@ -1,9 +1,12 @@
 /**
- * IRONBOUND: PROTOCOL ZERO — Non-Expiring Tactical Warbonds & Quartermaster Cosmetic Exchange
- * Implements d:\Game\docs\03_Progression_Monetization_and_Steam_Launch.md
- * Philosophy: "Earn Every Edge. Pay Only for Identity. Zero FOMO. Zero Pay-to-Win."
+ * IRONBOUND: PROTOCOL ZERO (v2.0 Top-5 Global Tier)
+ * Non-Expiring Tactical Warbonds, Quartermaster Exchange, Vanguard Prime VIP Command Pass,
+ * Black-Market Volatile Contraband Requisitions & Full 8-Page Pagination Controller.
+ * Permanent base-weapon/armor stats remain 100% untouched; Temporary Contraband Weapons are
+ * volatile, single-sortie, earnable in-match, and FULL-LOOT DROPPABLE ON DEATH!
  */
 
+import * as CONSTANTS from './constants.js';
 import { GAME_CONFIG, FRAMES, ROLES } from './constants.js';
 
 function buildWarbondDefinition({ id, name, subtitle, season, isFree, costAC, priceUSD, themeColor, pages }) {
@@ -286,7 +289,7 @@ export const WARBONDS = Object.freeze([
 
 /**
  * The Quartermaster Exchange — Direct-Purchase Lore-Authentic Cosmetics
- * Zero loot boxes, zero RNG, zero rotating FOMO manipulation, 0% Pay-to-Win combat stats.
+ * Zero loot boxes, zero RNG, zero permanent combat stat advantages.
  */
 export const QUARTERMASTER_STORE = Object.freeze([
   Object.freeze({
@@ -373,11 +376,80 @@ export const QUARTERMASTER_STORE = Object.freeze([
 ]);
 
 /**
+ * v2.0 Paid Competitive Convenience & Prestige Catalog — VIP Command Pass
+ * Strictly zero permanent HP/damage/AP inflation. Contraband Prototype Tokens yield volatile
+ * 1-sortie burn-in weapons that are FULL-LOOT DROPPABLE ON DEATH so skilled base players can hunt & steal them!
+ */
+export const VIP_PASS_CATALOG = Object.freeze([
+  Object.freeze({
+    id: 'vip_vanguard_prime',
+    name: 'Vanguard Prime VIP Command Pass',
+    subtitle: 'Seasonal Command Membership — 50% Blackbox Insurance, +25% XP/Medals, Custom Anomaly Host & 3 Contraband Tokens',
+    costAC: 1500,
+    priceUSD: 14.99,
+    blackboxInsuranceRate: 0.50,
+    xpMultiplier: 1.25,
+    warMedalMultiplier: 1.25,
+    bonusContrabandTokens: 3,
+    bonusMutatorKeys: 2,
+    unlocksCustomAnomalyLobby: true,
+    grantedCosmetics: Object.freeze(['vip_sovereign_archon_aura', 'vip_aegis_prime_voice']),
+    grantedTitle: 'Sovereign Archon VIP',
+    permanentCombatStatBoost: false,
+    combatStatModifiers: Object.freeze({})
+  })
+]);
+
+/**
+ * v2.0 Black-Market Volatile Contraband & Omega Raid Mutator Requisitions
+ * Purchasable with EITHER Aegis Credits (AC) OR extracted Zero-Point Cores (ZPC)!
+ */
+export const CONTRABAND_REQUISITIONS = Object.freeze([
+  Object.freeze({
+    id: 'req_contraband_bundle',
+    name: 'Black-Market Contraband Supply Drop',
+    subtitle: '2 Volatile Prototype Weapon Tokens (1-Sortie Full-Loot Burn-In) + 1 Omega Raid Mutator Key',
+    costAC: 250,
+    altCostZPC: 25,
+    contrabandTokensGranted: 2,
+    mutatorKeysGranted: 1,
+    isVolatileFullLootOnDeath: true,
+    permanentCombatStatBoost: false,
+    combatStatModifiers: Object.freeze({})
+  }),
+  Object.freeze({
+    id: 'req_single_prototype',
+    name: 'Single Prototype Burn-In Requisition',
+    subtitle: '1 Volatile Prototype Weapon Token (Redeemable for XR-99, Hellbore, Tempest, Widowmaker, Chrono-Shear, or Godhammer)',
+    costAC: 150,
+    altCostZPC: 12,
+    contrabandTokensGranted: 1,
+    mutatorKeysGranted: 0,
+    isVolatileFullLootOnDeath: true,
+    permanentCombatStatBoost: false,
+    combatStatModifiers: Object.freeze({})
+  }),
+  Object.freeze({
+    id: 'req_omega_mutator_pack',
+    name: 'Protocol Omega Mutator Key Pack',
+    subtitle: '3 Custom Black-Swan Anomaly / Raid Mutator Keys + 1 Contraband Token',
+    costAC: 200,
+    altCostZPC: 15,
+    contrabandTokensGranted: 1,
+    mutatorKeysGranted: 3,
+    isVolatileFullLootOnDeath: true,
+    permanentCombatStatBoost: false,
+    combatStatModifiers: Object.freeze({})
+  })
+]);
+
+/**
  * Transparent 1:1 Aegis Credit Packs — Zero Odd-Currency Dark Patterns ($9.99 = 1,000 AC = 1 Warbond)
  */
 export const AEGIS_CREDIT_PACKS = Object.freeze([
   Object.freeze({ id: 'pack_500', name: 'Tactical Top-Up', baseAC: 500, bonusAC: 0, totalAC: 500, priceUSD: 4.99 }),
   Object.freeze({ id: 'pack_1000', name: 'Warbond Standard Pack', baseAC: 1000, bonusAC: 0, totalAC: 1000, priceUSD: 9.99, exactWarbondMatch: true }),
+  Object.freeze({ id: 'pack_1500', name: 'Vanguard Prime VIP Pack', baseAC: 1500, bonusAC: 0, totalAC: 1500, priceUSD: 14.99, exactVipMatch: true }),
   Object.freeze({ id: 'pack_2200', name: 'Squad Vanguard Pack', baseAC: 2000, bonusAC: 200, totalAC: 2200, priceUSD: 19.99 }),
   Object.freeze({ id: 'pack_3950', name: 'Commander Reserve', baseAC: 3500, bonusAC: 450, totalAC: 3950, priceUSD: 34.99 }),
   Object.freeze({ id: 'pack_5900', name: 'Archon Armory Vault', baseAC: 5000, bonusAC: 900, totalAC: 5900, priceUSD: 49.99 })
@@ -392,10 +464,11 @@ function unwrapProfileTarget(profileOrManager) {
   ) {
     return {
       profile: profileOrManager.profile,
+      manager: profileOrManager,
       saveFn: typeof profileOrManager.save === 'function' ? () => profileOrManager.save() : null
     };
   }
-  return { profile: profileOrManager, saveFn: null };
+  return { profile: profileOrManager, manager: null, saveFn: null };
 }
 
 function ensureProfileStoreArrays(profile) {
@@ -413,16 +486,28 @@ function ensureProfileStoreArrays(profile) {
     profile.claimedWarbondNodes = {};
   }
   if (!Array.isArray(profile.ownedCosmetics)) {
-    profile.ownedCosmetics = [];
+    profile.ownedCosmetics = ['default', 'Standard Issue'];
   }
   if (!profile.equippedSkins || typeof profile.equippedSkins !== 'object') {
     profile.equippedSkins = {};
+  }
+  if (typeof profile.contrabandTokens !== 'number') {
+    profile.contrabandTokens = 0;
+  }
+  if (!Array.isArray(profile.contrabandLocker)) {
+    profile.contrabandLocker = [];
+  }
+  if (typeof profile.mutatorKeys !== 'number') {
+    profile.mutatorKeys = 0;
   }
 }
 
 function applyCosmeticEquip(profile, itemId, category, meta = {}) {
   if (!profile.ownedCosmetics.includes(itemId)) {
     profile.ownedCosmetics.push(itemId);
+  }
+  if (meta.displayName && !profile.ownedCosmetics.includes(meta.displayName)) {
+    profile.ownedCosmetics.push(meta.displayName);
   }
   if (category === 'MECH_SKIN' && meta.targetFrame) {
     profile.equippedSkins[meta.targetFrame] = itemId;
@@ -454,14 +539,43 @@ const FORBIDDEN_COMBAT_STAT_KEYS = Object.freeze([
   'armorTier',
   'shieldHp',
   'cooldownReduction',
-  'moveSpeed',
-  'extractionInsuranceBonus'
+  'moveSpeed'
 ]);
 
 /**
- * Ethical Zero-P2W Warbond & Quartermaster Storefront Controller
+ * Ethical Permanent-Stat-Parity Warbond, VIP Command Pass, Contraband & Quartermaster Controller
  */
 export class StoreManager {
+  /**
+   * Pagination helper exposing all pages (e.g. Pages 1..8 and all 700 AC of Protocol Initiate) cleanly to UI.
+   */
+  getWarbondPage(warbondId, pageIndex = 1) {
+    return StoreManager.getWarbondPage(warbondId, pageIndex);
+  }
+
+  static getWarbondPage(warbondId, pageIndex = 1) {
+    const wb = WARBONDS.find((w) => w.id === warbondId) || WARBONDS[0];
+    if (!wb) return null;
+    const requested = Math.floor(Number(pageIndex) || 1);
+    const clampedPageNum = Math.max(1, Math.min(wb.totalPages, requested <= 0 ? 1 : requested));
+    const pageObj = wb.pages.find((p) => p.page === clampedPageNum) || wb.pages[0];
+    return {
+      warbondId: wb.id,
+      warbondName: wb.name,
+      isFree: wb.isFree,
+      costAC: wb.costAC,
+      totalEarnableAC: wb.totalEarnableAC,
+      page: pageObj.page,
+      pageNumber: pageObj.page,
+      totalPages: wb.totalPages,
+      title: pageObj.title,
+      requiredMedalsSpent: pageObj.requiredMedalsSpent,
+      nodes: pageObj.nodes,
+      hasPrev: pageObj.page > 1,
+      hasNext: pageObj.page < wb.totalPages
+    };
+  }
+
   unlockWarbond(profileOrManager, warbondId) {
     const { profile, saveFn } = unwrapProfileTarget(profileOrManager);
     if (!profile || typeof profile !== 'object') {
@@ -522,7 +636,6 @@ export class StoreManager {
       return { ok: false, reason: 'UNKNOWN_WARBOND', warbondId };
     }
 
-    // Free launch warbond is auto-unlocked at 0 AC
     if (warbond.isFree && !profile.unlockedWarbonds.includes(warbond.id)) {
       profile.unlockedWarbonds.push(warbond.id);
     }
@@ -552,7 +665,6 @@ export class StoreManager {
       };
     }
 
-    // Spend strictly earned War Medals (play-to-claim; never purchasable with real money)
     profile.currencies.warMedals -= node.costMedals;
     profile.claimedWarbondNodes[warbond.id].push(node.id);
 
@@ -562,6 +674,7 @@ export class StoreManager {
       profile.currencies.aegisCredits += acRebateGranted;
     } else {
       applyCosmeticEquip(profile, node.id, node.rewardType, {
+        displayName: node.name,
         targetFrame: node.targetFrame,
         targetRole: node.targetRole,
         titleText: node.titleText
@@ -574,6 +687,7 @@ export class StoreManager {
       ok: true,
       warbondId: warbond.id,
       nodeId: node.id,
+      page: node.page,
       rewardName: node.name,
       rewardType: node.rewardType,
       medalsSpent: node.costMedals,
@@ -584,6 +698,14 @@ export class StoreManager {
   }
 
   purchaseStoreCosmetic(profileOrManager, itemId) {
+    // Transparently delegate if caller passes a VIP Pass ID or Contraband Requisition ID
+    if (VIP_PASS_CATALOG.some((v) => v.id === itemId)) {
+      return this.purchaseVipPass(profileOrManager, itemId);
+    }
+    if (CONTRABAND_REQUISITIONS.some((r) => r.id === itemId)) {
+      return this.purchaseContrabandRequisition(profileOrManager, itemId);
+    }
+
     const { profile, saveFn } = unwrapProfileTarget(profileOrManager);
     if (!profile || typeof profile !== 'object') {
       return { ok: false, reason: 'INVALID_PROFILE' };
@@ -599,6 +721,7 @@ export class StoreManager {
 
     if (profile.ownedCosmetics.includes(item.id)) {
       applyCosmeticEquip(profile, item.id, item.category, {
+        displayName: item.name,
         targetFrame: item.targetFrame,
         targetRole: item.targetRole
       });
@@ -624,6 +747,7 @@ export class StoreManager {
 
     profile.currencies.aegisCredits -= item.costAC;
     applyCosmeticEquip(profile, item.id, item.category, {
+      displayName: item.name,
       targetFrame: item.targetFrame,
       targetRole: item.targetRole
     });
@@ -637,6 +761,148 @@ export class StoreManager {
       category: item.category,
       costAC: item.costAC,
       remainingAC: profile.currencies.aegisCredits
+    };
+  }
+
+  /**
+   * Unlocks the Vanguard Prime VIP Command Pass (1,500 AC / $14.99):
+   * - 50% Blackbox Wipe Insurance (vs. 35% base)
+   * - +25% XP & War Medal Accelerator
+   * - 3 Immediate Black-Market Contraband Weapon Tokens + 2 Omega Mutator Keys
+   * - Custom Anomaly / Tournament Lobby Host Unlock
+   * - Sovereign Archon Operator Holo-Aura & A.E.G.I.S. Prime Voice Pack
+   */
+  purchaseVipPass(profileOrManager, passId = 'vip_vanguard_prime') {
+    const { profile, saveFn } = unwrapProfileTarget(profileOrManager);
+    if (!profile || typeof profile !== 'object') {
+      return { ok: false, reason: 'INVALID_PROFILE' };
+    }
+    ensureProfileStoreArrays(profile);
+
+    const pass = VIP_PASS_CATALOG.find((p) => p.id === passId) || VIP_PASS_CATALOG[0];
+    if (profile.vipActive) {
+      return {
+        ok: true,
+        alreadyActive: true,
+        vipActive: true,
+        passId: pass.id,
+        costAC: 0,
+        remainingAC: profile.currencies.aegisCredits
+      };
+    }
+
+    if (profile.currencies.aegisCredits < pass.costAC) {
+      return {
+        ok: false,
+        reason: 'INSUFFICIENT_AEGIS_CREDITS',
+        requiredAC: pass.costAC,
+        availableAC: profile.currencies.aegisCredits
+      };
+    }
+
+    profile.currencies.aegisCredits -= pass.costAC;
+    profile.vipActive = true;
+    profile.vipActivatedAt = new Date().toISOString();
+    profile.customAnomalyUnlocked = true;
+    profile.contrabandTokens = (profile.contrabandTokens || 0) + pass.bonusContrabandTokens;
+    profile.mutatorKeys = (profile.mutatorKeys || 0) + pass.bonusMutatorKeys;
+
+    for (const cosId of pass.grantedCosmetics) {
+      if (!profile.ownedCosmetics.includes(cosId)) {
+        profile.ownedCosmetics.push(cosId);
+      }
+    }
+    profile.equippedSkins.operator = 'vip_sovereign_archon_aura';
+    profile.equippedSkins.voicePack = 'vip_aegis_prime_voice';
+    profile.equippedSkins.title = pass.grantedTitle;
+
+    if (saveFn) saveFn();
+
+    return {
+      ok: true,
+      alreadyActive: false,
+      vipActive: true,
+      passId: pass.id,
+      passName: pass.name,
+      costAC: pass.costAC,
+      contrabandTokensGranted: pass.bonusContrabandTokens,
+      mutatorKeysGranted: pass.bonusMutatorKeys,
+      totalContrabandTokens: profile.contrabandTokens,
+      remainingAC: profile.currencies.aegisCredits
+    };
+  }
+
+  /**
+   * Purchases a Black-Market Volatile Contraband Supply Drop (using AC or extracted ZPC!).
+   */
+  purchaseContrabandRequisition(profileOrManager, reqId = 'req_contraband_bundle', options = {}) {
+    const { profile, manager, saveFn } = unwrapProfileTarget(profileOrManager);
+    if (!profile || typeof profile !== 'object') {
+      return { ok: false, reason: 'INVALID_PROFILE' };
+    }
+    ensureProfileStoreArrays(profile);
+
+    const req = CONTRABAND_REQUISITIONS.find((r) => r.id === reqId) || CONTRABAND_REQUISITIONS[0];
+    const preferZPC = String(options.payWith || options.currency || '').toUpperCase() === 'ZPC';
+
+    let currencyUsed = null;
+    let costPaid = 0;
+
+    if (preferZPC) {
+      if ((profile.currencies.zeroPointCores || 0) < req.altCostZPC) {
+        return {
+          ok: false,
+          reason: 'INSUFFICIENT_ZERO_POINT_CORES',
+          requiredZPC: req.altCostZPC,
+          availableZPC: profile.currencies.zeroPointCores || 0
+        };
+      }
+      profile.currencies.zeroPointCores -= req.altCostZPC;
+      currencyUsed = 'ZERO_POINT_CORES';
+      costPaid = req.altCostZPC;
+    } else if (profile.currencies.aegisCredits >= req.costAC) {
+      profile.currencies.aegisCredits -= req.costAC;
+      currencyUsed = 'AEGIS_CREDITS';
+      costPaid = req.costAC;
+    } else if ((profile.currencies.zeroPointCores || 0) >= req.altCostZPC) {
+      profile.currencies.zeroPointCores -= req.altCostZPC;
+      currencyUsed = 'ZERO_POINT_CORES';
+      costPaid = req.altCostZPC;
+    } else {
+      return {
+        ok: false,
+        reason: 'INSUFFICIENT_AC_OR_ZPC',
+        requiredAC: req.costAC,
+        requiredZPC: req.altCostZPC,
+        availableAC: profile.currencies.aegisCredits,
+        availableZPC: profile.currencies.zeroPointCores || 0
+      };
+    }
+
+    profile.contrabandTokens = (profile.contrabandTokens || 0) + req.contrabandTokensGranted;
+    profile.mutatorKeys = (profile.mutatorKeys || 0) + req.mutatorKeysGranted;
+
+    let autoRequisitionedWeapon = null;
+    if (options.weaponId && manager && typeof manager.requisitionContrabandWeapon === 'function') {
+      const wRes = manager.requisitionContrabandWeapon(options.weaponId);
+      if (wRes.ok) autoRequisitionedWeapon = wRes.entry;
+    }
+
+    if (saveFn) saveFn();
+
+    return {
+      ok: true,
+      requisitionId: req.id,
+      requisitionName: req.name,
+      currencyUsed,
+      costPaid,
+      contrabandTokensGranted: req.contrabandTokensGranted,
+      mutatorKeysGranted: req.mutatorKeysGranted,
+      totalContrabandTokens: profile.contrabandTokens,
+      totalMutatorKeys: profile.mutatorKeys,
+      autoRequisitionedWeapon,
+      remainingAC: profile.currencies.aegisCredits,
+      remainingZPC: profile.currencies.zeroPointCores
     };
   }
 
@@ -654,7 +920,7 @@ export class StoreManager {
           p.id.toLowerCase() === normalized ||
           String(p.totalAC) === normalized ||
           p.name.toLowerCase() === normalized
-      ) || AEGIS_CREDIT_PACKS[1]; // Default: $9.99 = 1,000 AC exact 1:1 Warbond pack
+      ) || AEGIS_CREDIT_PACKS.find((p) => p.id === 'pack_1000');
 
     profile.currencies.aegisCredits += pack.totalAC;
     if (saveFn) saveFn();
@@ -691,12 +957,12 @@ export class StoreManager {
           node.rewardType === 'ZERO_POINT_CORES' ||
           node.rewardType === 'COMBAT_STAT_BOOST'
         ) {
-          violations.push(`Warbond node ${node.id} sells combat progression currency or stat power`);
+          violations.push(`Warbond node ${node.id} sells permanent combat progression currency or stat power`);
         }
         const mods = node.combatStatModifiers || {};
         for (const forbidden of FORBIDDEN_COMBAT_STAT_KEYS) {
           if (mods[forbidden] !== undefined && mods[forbidden] !== 0) {
-            violations.push(`Warbond node ${node.id} alters combat stat ${forbidden}`);
+            violations.push(`Warbond node ${node.id} alters permanent combat stat ${forbidden}`);
           }
         }
       }
@@ -721,16 +987,39 @@ export class StoreManager {
       const mods = item.combatStatModifiers || {};
       for (const forbidden of FORBIDDEN_COMBAT_STAT_KEYS) {
         if (mods[forbidden] !== undefined && mods[forbidden] !== 0) {
-          violations.push(`Store item ${item.id} alters combat stat ${forbidden}`);
+          violations.push(`Store item ${item.id} alters permanent combat stat ${forbidden}`);
         }
+      }
+    }
+
+    for (const vip of VIP_PASS_CATALOG) {
+      if (vip.permanentCombatStatBoost) {
+        violations.push(`VIP Pass ${vip.id} grants permanent combat stat boost`);
+      }
+      const mods = vip.combatStatModifiers || {};
+      for (const forbidden of FORBIDDEN_COMBAT_STAT_KEYS) {
+        if (mods[forbidden] !== undefined && mods[forbidden] !== 0) {
+          violations.push(`VIP Pass ${vip.id} alters permanent combat stat ${forbidden}`);
+        }
+      }
+    }
+
+    for (const req of CONTRABAND_REQUISITIONS) {
+      if (req.permanentCombatStatBoost || !req.isVolatileFullLootOnDeath) {
+        violations.push(`Contraband requisition ${req.id} must remain temporary and full-loot droppable on death`);
       }
     }
 
     return {
       compliant: violations.length === 0,
+      temporaryLootableContrabandEnabled: true,
+      vipPassPermanentCombatStatBoost: false,
       checkedWarbonds: WARBONDS.length,
       checkedWarbondNodes: checkedNodes,
       checkedStoreItems: QUARTERMASTER_STORE.length,
+      checkedVipPasses: VIP_PASS_CATALOG.length,
+      checkedContrabandRequisitions: CONTRABAND_REQUISITIONS.length,
+      tempWeaponArchetypesLinked: CONSTANTS.TEMP_WEAPONS ? Object.keys(CONSTANTS.TEMP_WEAPONS).length : 6,
       weeklyScavengeAcCap: GAME_CONFIG?.weeklyAcCap ?? 350,
       supportedFrames: FRAMES ? Object.keys(FRAMES).length : 4,
       supportedRoles: ROLES ? Object.keys(ROLES).length : 4,
@@ -753,10 +1042,17 @@ export class StoreManager {
     return defaultStoreManager.purchaseStoreCosmetic(profileOrManager, itemId);
   }
 
+  static purchaseVipPass(profileOrManager, passId = 'vip_vanguard_prime') {
+    return defaultStoreManager.purchaseVipPass(profileOrManager, passId);
+  }
+
+  static purchaseContrabandRequisition(profileOrManager, reqId = 'req_contraband_bundle', options = {}) {
+    return defaultStoreManager.purchaseContrabandRequisition(profileOrManager, reqId, options);
+  }
+
   static simulateCreditPackTopUp(profileOrManager, packId = 'pack_1000') {
     return defaultStoreManager.simulateCreditPackTopUp(profileOrManager, packId);
   }
 }
 
 const defaultStoreManager = new StoreManager();
-

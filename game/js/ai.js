@@ -1,11 +1,348 @@
 // IRONBOUND: PROTOCOL ZERO — Friendly Squad Tactical AI, Kestrel PMC Rivals, Iron Swarm & 5 Apex Bosses
 // Implements Chapter 02 GDD Sections 2.1–2.2 & 4.2 (Native ES Module for Browser & Node.js >=20)
 
+import * as Constants from './constants.js';
 import { PALETTE, SCALE, GAME_CONFIG, ROLES, WEAPONS } from './constants.js';
 import { computeArmorDamage } from './ballistics.js';
-import { Operator } from './entities.js';
+import { Operator, createLootableContrabandCrate, resolveTempWeaponSpec } from './entities.js';
 
 const PX_PER_M = Number(SCALE) || 10;
+
+const TEMP_WEAPON_IDS = [
+  'XR99_SINGULARITY',
+  'M404_HELLBORE',
+  'ARC7_TEMPEST',
+  'V12_WIDOWMAKER',
+  'KV0_CHRONOSHEAR',
+  'OMEGA1_GODHAMMER'
+];
+
+/**
+ * Fast Cached Coarse 40px Grid A* Pathfinding over World Walls & <2.6m Heavy-Mech Vaults
+ */
+export class TacticalNavGrid {
+  constructor(cellSize = 40) {
+    this.cellSize = Math.max(16, Number(cellSize) || 40);
+    this.cols = 0;
+    this.rows = 0;
+    this.width = 0;
+    this.height = 0;
+    this.infantryBlocked = null;
+    this.mechBlocked = null;
+    this._cachedWorldRef = null;
+    this._cachedWallSignature = -1;
+  }
+
+  _computeWallSignature(world) {
+    if (!world || !Array.isArray(world.walls)) return 0;
+    let activeCount = 0;
+    for (let i = 0; i < world.walls.length; i++) {
+      const w = world.walls[i];
+      if (w && !w.destroyed && !(w.destructible && typeof w.hp === 'number' && w.hp <= 0)) {
+        activeCount += 1;
+      }
+    }
+    return activeCount * 10007 + world.walls.length;
+  }
+
+  ensureBuilt(world) {
+    if (!world) return false;
+    const wWidth = Number(world.width) || 2400;
+    const wHeight = Number(world.height) || 2400;
+    const sig = this._computeWallSignature(world);
+    if (
+      this._cachedWorldRef === world &&
+      this._cachedWallSignature === sig &&
+      this.width === wWidth &&
+      this.height === wHeight &&
+      this.infantryBlocked
+    ) {
+      return true;
+    }
+
+    this._cachedWorldRef = world;
+    this._cachedWallSignature = sig;
+    this.width = wWidth;
+    this.height = wHeight;
+    this.cols = Math.max(1, Math.ceil(wWidth / this.cellSize));
+    this.rows = Math.max(1, Math.ceil(wHeight / this.cellSize));
+
+    const total = this.cols * this.rows;
+    this.infantryBlocked = new Uint8Array(total);
+    this.mechBlocked = new Uint8Array(total);
+
+    const padInf = 10;
+    const padMech = 22;
+
+    if (Array.isArray(world.walls)) {
+      for (const wall of world.walls) {
+        if (!wall || wall.destroyed || (wall.destructible && typeof wall.hp === 'number' && wall.hp <= 0)) continue;
+
+        if (!wall.overheadOnly && wall.blocksInfantry !== false) {
+          this._markRect(this.infantryBlocked, wall.x - padInf, wall.y - padInf, wall.w + padInf * 2, wall.h + padInf * 2);
+        }
+        if (wall.blocksMechs !== false) {
+          this._markRect(this.mechBlocked, wall.x - padMech, wall.y - padMech, wall.w + padMech * 2, wall.h + padMech * 2);
+        }
+      }
+    }
+
+    if (Array.isArray(world.zpcVaults)) {
+      for (const v of world.zpcVaults) {
+        if (v && Number(v.ceilingMeters ?? 2.4) < 2.6 && typeof v.w === 'number' && typeof v.h === 'number') {
+          this._markRect(this.mechBlocked, v.x - padMech, v.y - padMech, v.w + padMech * 2, v.h + padMech * 2);
+        }
+      }
+    }
+
+    return true;
+  }
+
+  _markRect(grid, rx, ry, rw, rh) {
+    const c0 = Math.max(0, Math.floor(rx / this.cellSize));
+    const c1 = Math.min(this.cols - 1, Math.floor((rx + rw) / this.cellSize));
+    const r0 = Math.max(0, Math.floor(ry / this.cellSize));
+    const r1 = Math.min(this.rows - 1, Math.floor((ry + rh) / this.cellSize));
+    for (let r = r0; r <= r1; r++) {
+      const rowOffset = r * this.cols;
+      for (let c = c0; c <= c1; c++) {
+        grid[rowOffset + c] = 1;
+      }
+    }
+  }
+
+  _toCell(x, y) {
+    const c = Math.max(0, Math.min(this.cols - 1, Math.floor(x / this.cellSize)));
+    const r = Math.max(0, Math.min(this.rows - 1, Math.floor(y / this.cellSize)));
+    return { c, r };
+  }
+
+  _cellCenter(c, r) {
+    return {
+      x: (c + 0.5) * this.cellSize,
+      y: (r + 0.5) * this.cellSize
+    };
+  }
+
+  _nearestWalkable(grid, c, r, maxRing = 5) {
+    if (grid[r * this.cols + c] === 0) return { c, r };
+    for (let ring = 1; ring <= maxRing; ring++) {
+      for (let dr = -ring; dr <= ring; dr++) {
+        for (let dc = -ring; dc <= ring; dc++) {
+          if (Math.abs(dr) !== ring && Math.abs(dc) !== ring) continue;
+          const nc = c + dc;
+          const nr = r + dr;
+          if (nc >= 0 && nc < this.cols && nr >= 0 && nr < this.rows && grid[nr * this.cols + nc] === 0) {
+            return { c: nc, r: nr };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  hasGridClearLine(grid, c0, r0, c1, r1) {
+    let x0 = c0;
+    let y0 = r0;
+    const dx = Math.abs(c1 - x0);
+    const dy = Math.abs(r1 - y0);
+    const sx = x0 < c1 ? 1 : -1;
+    const sy = y0 < r1 ? 1 : -1;
+    let err = dx - dy;
+
+    while (true) {
+      if (grid[y0 * this.cols + x0] !== 0) return false;
+      if (x0 === c1 && y0 === r1) return true;
+      const e2 = 2 * err;
+      if (e2 > -dy) {
+        err -= dy;
+        x0 += sx;
+      }
+      if (e2 < dx) {
+        err += dx;
+        y0 += sy;
+      }
+    }
+  }
+
+  findPath(startX, startY, goalX, goalY, isMech = false, world = null) {
+    if (world) this.ensureBuilt(world);
+    const grid = isMech ? this.mechBlocked : this.infantryBlocked;
+    if (!grid || this.cols === 0 || this.rows === 0) {
+      return [{ x: goalX, y: goalY }];
+    }
+
+    const rawStart = this._toCell(startX, startY);
+    const rawGoal = this._toCell(goalX, goalY);
+    const start = this._nearestWalkable(grid, rawStart.c, rawStart.r, 5);
+    const goal = this._nearestWalkable(grid, rawGoal.c, rawGoal.r, 5);
+
+    if (!start || !goal) {
+      return [{ x: goalX, y: goalY }];
+    }
+    if (start.c === goal.c && start.r === goal.r) {
+      return [{ x: goalX, y: goalY }];
+    }
+
+    // Fast shortcut if unobstructed straight grid corridor exists
+    if (this.hasGridClearLine(grid, start.c, start.r, goal.c, goal.r)) {
+      return [{ x: goalX, y: goalY }];
+    }
+
+    const total = this.cols * this.rows;
+    const gScore = new Float32Array(total);
+    gScore.fill(1e9);
+    const parent = new Int32Array(total);
+    parent.fill(-1);
+    const closed = new Uint8Array(total);
+
+    const startIdx = start.r * this.cols + start.c;
+    const goalIdx = goal.r * this.cols + goal.c;
+    gScore[startIdx] = 0;
+
+    // Binary min-heap on fScore
+    const heapNodes = [startIdx];
+    const heapF = [this._octile(start.c, start.r, goal.c, goal.r)];
+
+    const popMin = () => {
+      const top = heapNodes[0];
+      const lastNode = heapNodes.pop();
+      const lastF = heapF.pop();
+      if (heapNodes.length > 0) {
+        heapNodes[0] = lastNode;
+        heapF[0] = lastF;
+        let i = 0;
+        while (true) {
+          const l = 2 * i + 1;
+          const r = 2 * i + 2;
+          let smallest = i;
+          if (l < heapNodes.length && heapF[l] < heapF[smallest]) smallest = l;
+          if (r < heapNodes.length && heapF[r] < heapF[smallest]) smallest = r;
+          if (smallest === i) break;
+          [heapNodes[i], heapNodes[smallest]] = [heapNodes[smallest], heapNodes[i]];
+          [heapF[i], heapF[smallest]] = [heapF[smallest], heapF[i]];
+          i = smallest;
+        }
+      }
+      return top;
+    };
+
+    const pushHeap = (node, f) => {
+      let i = heapNodes.length;
+      heapNodes.push(node);
+      heapF.push(f);
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapF[p] <= heapF[i]) break;
+        [heapNodes[p], heapNodes[i]] = [heapNodes[i], heapNodes[p]];
+        [heapF[p], heapF[i]] = [heapF[i], heapF[p]];
+        i = p;
+      }
+    };
+
+    const dirs = [
+      [1, 0, 1],
+      [-1, 0, 1],
+      [0, 1, 1],
+      [0, -1, 1],
+      [1, 1, 1.4142],
+      [1, -1, 1.4142],
+      [-1, 1, 1.4142],
+      [-1, -1, 1.4142]
+    ];
+
+    let found = false;
+    let expansions = 0;
+    const maxExpansions = Math.min(total, 2600);
+
+    while (heapNodes.length > 0 && expansions < maxExpansions) {
+      const current = popMin();
+      if (closed[current]) continue;
+      closed[current] = 1;
+      expansions += 1;
+
+      if (current === goalIdx) {
+        found = true;
+        break;
+      }
+
+      const cc = current % this.cols;
+      const cr = (current - cc) / this.cols;
+      const baseG = gScore[current];
+
+      for (let d = 0; d < 8; d++) {
+        const dc = dirs[d][0];
+        const dr = dirs[d][1];
+        const nc = cc + dc;
+        const nr = cr + dr;
+        if (nc < 0 || nc >= this.cols || nr < 0 || nr >= this.rows) continue;
+        const nIdx = nr * this.cols + nc;
+        if (closed[nIdx] || grid[nIdx] !== 0) continue;
+
+        // Prevent diagonal corner-cutting through solid orthogonal corners
+        if (dc !== 0 && dr !== 0) {
+          if (grid[cr * this.cols + nc] !== 0 || grid[nr * this.cols + cc] !== 0) continue;
+        }
+
+        const tentativeG = baseG + dirs[d][2];
+        if (tentativeG < gScore[nIdx]) {
+          gScore[nIdx] = tentativeG;
+          parent[nIdx] = current;
+          pushHeap(nIdx, tentativeG + this._octile(nc, nr, goal.c, goal.r));
+        }
+      }
+    }
+
+    if (!found) {
+      return [{ x: goalX, y: goalY }];
+    }
+
+    // Reconstruct raw cell chain
+    const cells = [];
+    let cur = goalIdx;
+    while (cur !== -1 && cur !== startIdx) {
+      const c = cur % this.cols;
+      const r = (cur - c) / this.cols;
+      cells.push({ c, r });
+      cur = parent[cur];
+    }
+    cells.reverse();
+
+    if (cells.length <= 1) {
+      return [{ x: goalX, y: goalY }];
+    }
+
+    // String-pull / smooth redundant intermediate collinear cells
+    const smoothed = [];
+    let anchor = start;
+    let idx = 0;
+    while (idx < cells.length) {
+      let furthest = idx;
+      for (let probe = cells.length - 1; probe > idx; probe--) {
+        if (this.hasGridClearLine(grid, anchor.c, anchor.r, cells[probe].c, cells[probe].r)) {
+          furthest = probe;
+          break;
+        }
+      }
+      const chosen = cells[furthest];
+      if (furthest === cells.length - 1 && rawGoal.c === goal.c && rawGoal.r === goal.r) {
+        smoothed.push({ x: goalX, y: goalY });
+      } else {
+        smoothed.push(this._cellCenter(chosen.c, chosen.r));
+      }
+      anchor = chosen;
+      idx = furthest + 1;
+    }
+
+    return smoothed;
+  }
+
+  _octile(c0, r0, c1, r1) {
+    const dx = Math.abs(c1 - c0);
+    const dy = Math.abs(r1 - r0);
+    return dx + dy + (1.4142 - 2) * Math.min(dx, dy);
+  }
+}
 
 function distSq(x1, y1, x2, y2) {
   const dx = x2 - x1;
@@ -192,6 +529,31 @@ export const BOSS_ARCHETYPES = {
       rangePx: 360
     }
   },
+  meridian_slums: {
+    bossType: 'SYNDICATE_EXECUTIONER',
+    name: 'Kestrel "Executioner" Black-Market Rig',
+    stageId: 'meridian_slums',
+    hp: 11500,
+    armorHp: 2800,
+    frontArmorTier: 4,
+    flankArmorTier: 3,
+    rearArmorTier: 2,
+    speedMps: 4.9,
+    radiusPx: 30,
+    zpcDrop: 2,
+    dropsContrabandWeaponId: 'ARC7_TEMPEST',
+    rewardTWatts: 340,
+    rewardScrap: 460,
+    weapon: {
+      id: 'EXECUTIONER_TESLA_CANNON',
+      name: 'Overclocked Chain-Tempest Arc Cannon',
+      damage: 82,
+      ap: 4,
+      rpm: 185,
+      projectileSpeed: 960,
+      rangePx: 680
+    }
+  },
   aegis: {
     bossType: 'MAGLEV_ZEROTRAIN',
     name: 'Armored Mag-Track Zero-Train Battery',
@@ -215,6 +577,160 @@ export const BOSS_ARCHETYPES = {
       rpm: 75,
       projectileSpeed: 1250,
       rangePx: 980
+    }
+  },
+  kestrel_citadel: {
+    bossType: 'KESTREL_SKY_SCYTHE',
+    name: 'Commander Vane "Sky-Scythe" Gunship',
+    stageId: 'kestrel_citadel',
+    hp: 13200,
+    armorHp: 3000,
+    frontArmorTier: 4,
+    flankArmorTier: 4,
+    rearArmorTier: 3,
+    airborne: true,
+    speedMps: 6.8,
+    radiusPx: 36,
+    zpcDrop: 2,
+    dropsContrabandWeaponId: 'V12_WIDOWMAKER',
+    rewardTWatts: 380,
+    rewardScrap: 520,
+    weapon: {
+      id: 'SKY_SCYTHE_WIDOWMAKER',
+      name: 'Twin Widowmaker Homing Missile Pods',
+      damage: 94,
+      ap: 4,
+      rpm: 190,
+      projectileSpeed: 880,
+      rangePx: 920
+    }
+  },
+  shipyard_void: {
+    bossType: 'VOID_LEVIATHAN',
+    name: 'Dreadnought Core "LEVIATHAN-07"',
+    stageId: 'shipyard_void',
+    hp: 15000,
+    armorHp: 3800,
+    frontArmorTier: 5,
+    flankArmorTier: 4,
+    rearArmorTier: 3,
+    airborne: true,
+    speedMps: 3.8,
+    radiusPx: 40,
+    zpcDrop: 2,
+    dropsContrabandWeaponId: 'XR99_SINGULARITY',
+    rewardTWatts: 400,
+    rewardScrap: 580,
+    weapon: {
+      id: 'GRAVITIC_SINGULARITY_BEAM',
+      name: 'Zero-G Singularity Tractor Cannon',
+      damage: 135,
+      ap: 5,
+      rpm: 85,
+      projectileSpeed: 820,
+      rangePx: 940
+    }
+  },
+  reactor_abyss: {
+    bossType: 'VULCAN_BORE_WYRM',
+    name: 'Geothermal Bore-Wyrm "VULCAN-PRIME"',
+    stageId: 'reactor_abyss',
+    hp: 16500,
+    armorHp: 4200,
+    frontArmorTier: 5,
+    flankArmorTier: 4,
+    rearArmorTier: 2,
+    speedMps: 3.4,
+    radiusPx: 40,
+    zpcDrop: 2,
+    dropsContrabandWeaponId: 'M404_HELLBORE',
+    rewardTWatts: 420,
+    rewardScrap: 610,
+    weapon: {
+      id: 'HELLBORE_MAGMA_LANCE',
+      name: 'Hellbore Thermite Magma Jet',
+      damage: 108,
+      ap: 4,
+      rpm: 145,
+      projectileSpeed: 760,
+      rangePx: 740
+    }
+  },
+  cryo_catacombs: {
+    bossType: 'CRYO_ORACLE_WEAVER',
+    name: 'Sub-Glacial Quantum Lich "ORACLE-9"',
+    stageId: 'cryo_catacombs',
+    hp: 14800,
+    armorHp: 3400,
+    frontArmorTier: 4,
+    flankArmorTier: 3,
+    rearArmorTier: 2,
+    cloakedByDefault: true,
+    speedMps: 5.4,
+    radiusPx: 32,
+    zpcDrop: 2,
+    dropsContrabandWeaponId: 'KV0_CHRONOSHEAR',
+    rewardTWatts: 410,
+    rewardScrap: 600,
+    weapon: {
+      id: 'CHRONO_STASIS_LANCE',
+      name: 'Chrono-Shear Stasis Rail',
+      damage: 145,
+      ap: 5,
+      rpm: 72,
+      projectileSpeed: 1500,
+      rangePx: 1100
+    }
+  },
+  monolith_spire: {
+    bossType: 'SPIRE_SERAPH_X',
+    name: 'Orbital Spire Guardian "SERAPH-X"',
+    stageId: 'monolith_spire',
+    hp: 17500,
+    armorHp: 4500,
+    frontArmorTier: 5,
+    flankArmorTier: 4,
+    rearArmorTier: 3,
+    airborne: true,
+    speedMps: 4.6,
+    radiusPx: 38,
+    zpcDrop: 3,
+    dropsContrabandWeaponId: 'OMEGA1_GODHAMMER',
+    rewardTWatts: 450,
+    rewardScrap: 680,
+    weapon: {
+      id: 'SERAPH_ORBITAL_LANCE',
+      name: 'Godhammer Orbital Convergence Array',
+      damage: 160,
+      ap: 5,
+      rpm: 75,
+      projectileSpeed: 1380,
+      rangePx: 1150
+    }
+  },
+  syndicate_vault: {
+    bossType: 'TREASURY_AURUM_REX',
+    name: 'Syndicate Treasury Warden "AURUM-REX"',
+    stageId: 'syndicate_vault',
+    hp: 19000,
+    armorHp: 5200,
+    frontArmorTier: 5,
+    flankArmorTier: 5,
+    rearArmorTier: 3,
+    speedMps: 3.1,
+    radiusPx: 42,
+    zpcDrop: 3,
+    dropsContrabandWeaponId: 'OMEGA1_GODHAMMER',
+    rewardTWatts: 500,
+    rewardScrap: 850,
+    weapon: {
+      id: 'AURUM_TUNGSTEN_SIEGE',
+      name: 'Twin 40mm Golden Tungsten Cannon',
+      damage: 118,
+      ap: 5,
+      rpm: 155,
+      projectileSpeed: 1020,
+      rangePx: 880
     }
   },
   zerocore: {
@@ -395,6 +911,7 @@ export class BossUnit {
     this.fireCooldown = 0;
     this.specialCooldown = 5.0;
     this.zpcDrop = spec.zpcDrop;
+    this.dropsContrabandWeaponId = spec.dropsContrabandWeaponId || null;
     this.rewardTWatts = spec.rewardTWatts;
     this.rewardScrap = spec.rewardScrap;
 
@@ -572,6 +1089,8 @@ export class SquadAIDirector {
     this.focusTargetId = null;
     this.focusPoint = null;
     this.squadmates = Array.isArray(options.squadmates) ? options.squadmates : [];
+    this.navGrid = options.navGrid || new TacticalNavGrid(40);
+    this._pathCache = new Map();
   }
 
   spawnSquadForPlayer(playerOperator, spawnX = null, spawnY = null) {
@@ -757,8 +1276,16 @@ export class SquadAIDirector {
       const distToGoal = Math.hypot(toGoalX, toGoalY);
 
       if (distToGoal > 14 || Math.hypot(sepX, sepY) > 0.2) {
-        const mx = (distToGoal > 14 ? toGoalX / distToGoal : 0) + sepX;
-        const my = (distToGoal > 14 ? toGoalY / distToGoal : 0) + sepY;
+        let steerX = toGoalX;
+        let steerY = toGoalY;
+        if (world && distToGoal > 45 && !this._hasLineOfFire(bot.x, bot.y, goalX, goalY, world)) {
+          const wp = this._getNextWaypoint(bot, goalX, goalY, dt, world);
+          steerX = wp.x - bot.x;
+          steerY = wp.y - bot.y;
+        }
+        const steerLen = Math.hypot(steerX, steerY) || 1;
+        const mx = (distToGoal > 14 ? steerX / steerLen : 0) + sepX;
+        const my = (distToGoal > 14 ? steerY / steerLen : 0) + sepY;
         const shouldSprint = distToGoal > 95 && !bot.statusEffects.shieldActive;
         bot.applyMovement(mx, my, shouldSprint, dt, world);
       } else {
@@ -807,6 +1334,26 @@ export class SquadAIDirector {
     if (!world || typeof world.raycast !== 'function') return true;
     const hit = world.raycast(x1, y1, x2, y2);
     return !hit || !hit.hit;
+  }
+
+  _getNextWaypoint(unit, goalX, goalY, dt, world) {
+    let entry = this._pathCache.get(unit.id);
+    if (!entry || entry.ttl <= 0 || distSq(entry.goalX, entry.goalY, goalX, goalY) > 55 * 55) {
+      const path = this.navGrid.findPath(unit.x, unit.y, goalX, goalY, false, world);
+      entry = { path, idx: 0, goalX, goalY, ttl: 0.45 };
+      this._pathCache.set(unit.id, entry);
+    } else {
+      entry.ttl -= dt;
+    }
+    while (entry.idx < entry.path.length - 1) {
+      const wp = entry.path[entry.idx];
+      if (distSq(unit.x, unit.y, wp.x, wp.y) <= 26 * 26) {
+        entry.idx += 1;
+      } else {
+        break;
+      }
+    }
+    return entry.path[entry.idx] || { x: goalX, y: goalY };
   }
 
   _runRoleSynergyAI(bot, target, allSquad, enemies, friendlyMechs, world, events) {
@@ -897,6 +1444,8 @@ export class EnemyDirector {
     this.waveTimer = 14.0;
     this.waveNumber = 0;
     this.bossSpawned = false;
+    this.navGrid = options.navGrid || new TacticalNavGrid(40);
+    this._pathCache = new Map();
   }
 
   get enemies() {
@@ -929,11 +1478,11 @@ export class EnemyDirector {
     this.bossSpawned = false;
   }
 
-  spawnKestrelSquad(squadIndex = 1, spawnX = 1800, spawnY = 400) {
+  spawnKestrelSquad(squadIndex = 1, spawnX = 1800, spawnY = 400, options = {}) {
     if (this.mode === 'RAID') return []; // Zero PvP griefing in Endgame Raid: The Zero Core!
     const team = `KESTREL_${squadIndex}`;
     const roles = ['BREACHER', 'ENGINEER', 'RECON', 'COMMANDER'];
-    const names = ['Kestrel-Vanguard', 'Kestrel-Tech', 'Kestrel-Spectre', 'Kestrel-Actual'];
+    const names = ['Kestrel-Vanguard', 'Kestrel-Tech', 'Kestrel-Spectre', 'Kestrel-HVT-Actual'];
     const offsets = [
       { dx: -24, dy: -24 },
       { dx: 24, dy: -24 },
@@ -941,10 +1490,14 @@ export class EnemyDirector {
       { dx: 24, dy: 24 }
     ];
 
+    const hvtWeaponId =
+      options.hvtTempWeaponId || TEMP_WEAPON_IDS[(squadIndex - 1 + Math.floor(Math.random() * TEMP_WEAPON_IDS.length)) % TEMP_WEAPON_IDS.length];
+
     const squad = roles.map((roleId, i) => {
+      const isHvt = roleId === 'COMMANDER';
       const op = new Operator({
         id: `kestrel_${squadIndex}_${roleId.toLowerCase()}_${nextAiSeq++}`,
-        name: `${names[i]} #${squadIndex}`,
+        name: isHvt ? `[HVT] ${names[i]} #${squadIndex}` : `${names[i]} #${squadIndex}`,
         team,
         roleId,
         isPlayer: false,
@@ -952,6 +1505,11 @@ export class EnemyDirector {
         x: spawnX + offsets[i].dx,
         y: spawnY + offsets[i].dy
       });
+      if (isHvt && options.spawnHvt !== false) {
+        op.isContrabandHvt = true;
+        op.equipTempWeapon(hvtWeaponId);
+        op.hvtGlowColor = op.tempWeapon?.hvtGlowColor || '#A855F7';
+      }
       return op;
     });
 
@@ -1059,23 +1617,44 @@ export class EnemyDirector {
     const targetsForSwarm = [...playerSquad, ...playerMechs, ...this.kestrelOperators.filter((k) => k.alive)];
     const targetsForKestrel = [...playerSquad, ...playerMechs, ...this.swarmUnits.filter((s) => s.alive), ...this.bosses.filter((b) => b.alive)];
 
-    // 1. Update Rival Kestrel Syndicate PMC 4-Man Tactical Squads
+    // 1. Update Rival Kestrel Syndicate PMC 4-Man Tactical Squads (A* Routing, Cover Scoring & Vault/Contraband Contesting!)
     for (const kop of this.kestrelOperators) {
       if (!kop || !kop.alive) continue;
       kop.update(dt, world, { squad: this.kestrelOperators, enemies: targetsForKestrel, ballistics, events });
       if (kop.heat >= 90 && kop.heat <= 98) kop.triggerActiveCoolantPurge();
 
-      const target = this._nearestHostile(kop, targetsForKestrel, 760);
+      // Opportunistically loot nearby unlooted Contraband Prototype Crates!
+      if (!kop.tempWeapon && world && Array.isArray(world.lootCrates)) {
+        const nearbyCrate = world.lootCrates.find(
+          (c) => c && !c.looted && c.alive !== false && distSq(kop.x, kop.y, c.x, c.y) <= 46 * 46
+        );
+        if (nearbyCrate && nearbyCrate.weaponId) {
+          nearbyCrate.looted = true;
+          nearbyCrate.alive = false;
+          kop.isContrabandHvt = true;
+          kop.equipTempWeapon(nearbyCrate.weaponSpec || nearbyCrate.weaponId, nearbyCrate.remainingAmmo, nearbyCrate.remainingTimer);
+        }
+      }
+
+      const target = this._nearestHostile(kop, targetsForKestrel, 820);
       if (target) {
         const d = Math.hypot(target.x - kop.x, target.y - kop.y);
         kop.angle = Math.atan2(target.y - kop.y, target.x - kop.x);
         const desiredRange = kop.roleId === 'BREACHER' ? 120 : 230;
-        if (d > desiredRange + 25) {
-          kop.applyMovement(Math.cos(kop.angle), Math.sin(kop.angle), d > 340, dt, world);
+
+        // Evaluate directional cover wall when wounded or reloading, else navigate around obstacles via A*
+        const coverGoal = (kop.hp < 70 || kop.reloading) ? this.findBestCoverPosition(kop, target, world) : null;
+        if (coverGoal && distSq(kop.x, kop.y, coverGoal.x, coverGoal.y) > 18 * 18) {
+          const wp = this._getNextWaypoint(kop, coverGoal.x, coverGoal.y, dt, false, world);
+          const a = Math.atan2(wp.y - kop.y, wp.x - kop.x);
+          kop.applyMovement(Math.cos(a), Math.sin(a), true, dt, world);
+        } else if (d > desiredRange + 25) {
+          const wp = this._getNextWaypoint(kop, target.x, target.y, dt, false, world);
+          const a = Math.atan2(wp.y - kop.y, wp.x - kop.x);
+          kop.applyMovement(Math.cos(a), Math.sin(a), d > 340, dt, world);
         } else if (d < desiredRange - 35) {
           kop.applyMovement(-Math.cos(kop.angle), -Math.sin(kop.angle), false, dt, world);
         } else {
-          // Tactical strafe
           const strafeAngle = kop.angle + Math.PI * 0.5;
           kop.applyMovement(Math.cos(strafeAngle) * 0.6, Math.sin(strafeAngle) * 0.6, false, dt, world);
         }
@@ -1086,8 +1665,17 @@ export class EnemyDirector {
           kop.useAbility('q', target.x, target.y, { enemies: targetsForKestrel, world });
         }
 
-        if (d <= (kop.weapon.rangePx || 560)) {
+        const activeRange = (kop.useTempWeaponActive && kop.tempWeapon ? kop.tempWeapon.rangePx : kop.weapon.rangePx) || 560;
+        if (d <= activeRange && (!world || typeof world.raycast !== 'function' || !world.raycast(kop.x, kop.y, target.x, target.y))) {
           kop.tryFire(ballistics, world, targetsForKestrel, callbacks);
+        }
+      } else if (world) {
+        // Utility-AI Objective Contesting: march toward Contraband Drop-Pods, unlocked ZPC Vaults, or T-Watt Relays!
+        const objGoal = this._pickKestrelObjectiveGoal(kop, world, phase);
+        if (objGoal && distSq(kop.x, kop.y, objGoal.x, objGoal.y) > 36 * 36) {
+          const wp = this._getNextWaypoint(kop, objGoal.x, objGoal.y, dt, false, world);
+          kop.angle = Math.atan2(wp.y - kop.y, wp.x - kop.x);
+          kop.applyMovement(Math.cos(kop.angle), Math.sin(kop.angle), true, dt, world);
         }
       }
     }
@@ -1122,8 +1710,13 @@ export class EnemyDirector {
         unit.archetypeId === 'HEAVY_HULK' ? 165 : 195;
 
       if (d > preferredDist) {
-        unit.vx = Math.cos(unit.angle) * unit.speedPx;
-        unit.vy = Math.sin(unit.angle) * unit.speedPx;
+        let moveAngle = unit.angle;
+        if (world && typeof world.raycast === 'function' && world.raycast(unit.x, unit.y, target.x, target.y)) {
+          const wp = this._getNextWaypoint(unit, target.x, target.y, dt, unit.radius >= 24, world);
+          moveAngle = Math.atan2(wp.y - unit.y, wp.x - unit.x);
+        }
+        unit.vx = Math.cos(moveAngle) * unit.speedPx;
+        unit.vy = Math.sin(moveAngle) * unit.speedPx;
         unit.x += unit.vx * dt;
         unit.y += unit.vy * dt;
         this._resolveBasicWorldBounds(unit, world);
@@ -1183,8 +1776,108 @@ export class EnemyDirector {
       }
     }
 
-    // Cleanup dead units & grant T-Watt bounties
-    this._harvestEliminatedRewards(mechSystem, callbacks);
+    // Cleanup dead units, spawn Boss Contraband drops & grant T-Watt bounties
+    this._harvestEliminatedRewards(mechSystem, callbacks, world, events);
+  }
+
+  _getNextWaypoint(unit, goalX, goalY, dt, isMech, world) {
+    if (!world) return { x: goalX, y: goalY };
+    let entry = this._pathCache.get(unit.id);
+    if (!entry || entry.ttl <= 0 || distSq(entry.goalX, entry.goalY, goalX, goalY) > 60 * 60) {
+      const path = this.navGrid.findPath(unit.x, unit.y, goalX, goalY, isMech, world);
+      entry = { path, idx: 0, goalX, goalY, ttl: 0.5 };
+      this._pathCache.set(unit.id, entry);
+    } else {
+      entry.ttl -= dt;
+    }
+    while (entry.idx < entry.path.length - 1) {
+      const wp = entry.path[entry.idx];
+      if (distSq(unit.x, unit.y, wp.x, wp.y) <= 28 * 28) {
+        entry.idx += 1;
+      } else {
+        break;
+      }
+    }
+    return entry.path[entry.idx] || { x: goalX, y: goalY };
+  }
+
+  findBestCoverPosition(unit, threat, world) {
+    if (!world || !Array.isArray(world.walls) || !threat) return null;
+    let bestPoint = null;
+    let bestScore = -Infinity;
+    const searchR2 = 240 * 240;
+
+    for (const wall of world.walls) {
+      if (!wall || wall.destroyed || wall.overheadOnly || (wall.destructible && wall.hp <= 0)) continue;
+      const wx = wall.x + wall.w * 0.5;
+      const wy = wall.y + wall.h * 0.5;
+      const d2 = distSq(unit.x, unit.y, wx, wy);
+      if (d2 > searchR2) continue;
+
+      const awayAngle = Math.atan2(wy - threat.y, wx - threat.x);
+      const offset = Math.max(wall.w, wall.h) * 0.5 + (unit.radius || 12) + 10;
+      const cx = wx + Math.cos(awayAngle) * offset;
+      const cy = wy + Math.sin(awayAngle) * offset;
+
+      if (cx < 30 || cy < 30 || cx > (world.width || 2400) - 30 || cy > (world.height || 2400) - 30) continue;
+      const blockedFromThreat = typeof world.raycast === 'function' ? Boolean(world.raycast(threat.x, threat.y, cx, cy)) : true;
+      const distMove = Math.hypot(cx - unit.x, cy - unit.y);
+      const score = (blockedFromThreat ? 300 : 0) + (wall.tier || 1) * 25 - distMove;
+      if (score > bestScore) {
+        bestScore = score;
+        bestPoint = { x: cx, y: cy };
+      }
+    }
+    return bestPoint;
+  }
+
+  _pickKestrelObjectiveGoal(kop, world, phase) {
+    let best = null;
+    let bestScore = -Infinity;
+
+    // 1. High-priority Contraband Prototype Crates
+    if (Array.isArray(world.lootCrates)) {
+      for (const c of world.lootCrates) {
+        if (!c || c.looted || c.alive === false) continue;
+        const d = Math.hypot(c.x - kop.x, c.y - kop.y);
+        const score = 1200 - d;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { x: c.x, y: c.y };
+        }
+      }
+    }
+
+    // 2. Unlocked <2.6m ZPC Vaults in Phase 2+
+    if (phase >= 2 && Array.isArray(world.zpcVaults)) {
+      for (const v of world.zpcVaults) {
+        const cores = v.coresRemaining ?? 1;
+        if (cores <= 0) continue;
+        const vx = v.centerX ?? (v.x + (v.w || 0) * 0.5);
+        const vy = v.centerY ?? (v.y + (v.h || 0) * 0.5);
+        const d = Math.hypot(vx - kop.x, vy - kop.y);
+        const score = 950 - d;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { x: vx, y: vy };
+        }
+      }
+    }
+
+    // 3. Unowned Sector T-Watt Power Relays
+    if (Array.isArray(world.tWattRelays)) {
+      for (const r of world.tWattRelays) {
+        if (r.ownerTeam === kop.team) continue;
+        const d = Math.hypot(r.x - kop.x, r.y - kop.y);
+        const score = 750 - d;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { x: r.x, y: r.y };
+        }
+      }
+    }
+
+    return best;
   }
 
   _executeBossSpecial(boss, hostiles, events) {
@@ -1214,6 +1907,27 @@ export class EnemyDirector {
       if (boss.statusEffects.laserPaintedTimer <= 0 && boss.statusEffects.empGlitchTimer <= 0) {
         boss.cloaked = true;
       }
+    } else if (boss.bossType === 'VOID_LEVIATHAN') {
+      // Zero-G Singularity Vortex Pull drawing nearby operators inward
+      boss.specialCooldown = 10.0;
+      for (const h of hostiles) {
+        if (!h || !h.alive) continue;
+        const d = Math.hypot(boss.x - h.x, boss.y - h.y);
+        if (d > 40 && d < 360) {
+          const pullAngle = Math.atan2(boss.y - h.y, boss.x - h.x);
+          h.x += Math.cos(pullAngle) * 48;
+          h.y += Math.sin(pullAngle) * 48;
+        }
+      }
+    } else if (boss.bossType === 'CRYO_ORACLE_WEAVER') {
+      // Re-cloaks & projects holographic decoy drone
+      boss.specialCooldown = 10.5;
+      if (boss.statusEffects.laserPaintedTimer <= 0) boss.cloaked = true;
+      this.swarmUnits.push(new SwarmUnit('RAIL_STALKER', boss.x - 45, boss.y + 35, 'SWARM', {
+        name: 'Oracle Holo-Weaver Decoy',
+        hp: 80,
+        isMicroDrone: true
+      }));
     } else if (boss.bossType === 'ARCHON_ZERO') {
       boss.specialCooldown = boss.phase === 3 ? 7.0 : 11.0;
       if (boss.phase >= 2) {
@@ -1306,7 +2020,7 @@ export class EnemyDirector {
     }
   }
 
-  _harvestEliminatedRewards(mechSystem, callbacks = {}) {
+  _harvestEliminatedRewards(mechSystem, callbacks = {}, world = null, events = null) {
     for (const s of this.swarmUnits) {
       if (!s.alive && !s._rewarded) {
         s._rewarded = true;
@@ -1316,11 +2030,38 @@ export class EnemyDirector {
         if (typeof callbacks.onEnemyKilled === 'function') callbacks.onEnemyKilled(s);
       }
     }
+    for (const k of this.kestrelOperators) {
+      if (!k.alive && !k._rewarded) {
+        k._rewarded = true;
+        if (mechSystem && typeof mechSystem.earnTWatts === 'function') {
+          mechSystem.earnTWatts('PLAYER', k.isContrabandHvt ? 120 : 55);
+        }
+        if (typeof callbacks.onEnemyKilled === 'function') callbacks.onEnemyKilled(k);
+      }
+    }
     for (const b of this.bosses) {
       if (!b.alive && !b._rewarded) {
         b._rewarded = true;
         if (mechSystem && typeof mechSystem.earnTWatts === 'function') {
           mechSystem.earnTWatts('PLAYER', b.rewardTWatts || 350);
+        }
+        if (b.dropsContrabandWeaponId && world) {
+          const spec = resolveTempWeaponSpec(b.dropsContrabandWeaponId);
+          const crate = createLootableContrabandCrate({
+            x: b.x,
+            y: b.y,
+            weaponSpec: spec,
+            droppedBy: b.id,
+            droppedByTeam: b.team
+          });
+          if (typeof world.spawnContrabandCrate === 'function') world.spawnContrabandCrate(crate);
+          else {
+            if (!Array.isArray(world.lootCrates)) world.lootCrates = [];
+            world.lootCrates.push(crate);
+          }
+          if (Array.isArray(events)) {
+            events.push({ type: 'CONTRABAND_DROPPED', crate, weaponId: crate.weaponId, operatorId: b.id, x: b.x, y: b.y });
+          }
         }
         if (typeof callbacks.onBossKilled === 'function') callbacks.onBossKilled(b);
       }

@@ -1,6 +1,7 @@
 /**
- * IRONBOUND: PROTOCOL ZERO
- * Core Engine Constants, Tactical Palette, Roles, Vanguard Frames, Weapons & Stages
+ * IRONBOUND: PROTOCOL ZERO (v2.0 Top-5 Global Tier Expansion)
+ * Core Engine Constants, Tactical Palette, Roles, Vanguard Frames,
+ * Weapons, 6 Volatile Temporary Prototype Weapons, 8 Black-Swan Anomalies & 12 Stages
  * Native ES Module (Browser & Node.js >= 20 compatible)
  */
 
@@ -12,7 +13,8 @@ export const PALETTE = Object.freeze({
   amber: '#F59E0B',
   cyan: '#06B6D4',
   crimson: '#EF4444',
-  emerald: '#10B981'
+  emerald: '#10B981',
+  mythic: '#A855F7'
 });
 
 export const CVD_PALETTES = Object.freeze({
@@ -22,21 +24,24 @@ export const CVD_PALETTES = Object.freeze({
     amber: '#FBBF24',
     cyan: '#38BDF8',
     crimson: '#F43F5E',
-    emerald: '#60A5FA'
+    emerald: '#60A5FA',
+    mythic: '#C084FC'
   }),
   PROTANOPIA: Object.freeze({
     ...PALETTE,
     amber: '#FACC15',
     cyan: '#22D3EE',
     crimson: '#FB7185',
-    emerald: '#38BDF8'
+    emerald: '#38BDF8',
+    mythic: '#D8B4FE'
   }),
   TRITANOPIA: Object.freeze({
     ...PALETTE,
     amber: '#FB923C',
     cyan: '#2DD4BF',
     crimson: '#EF4444',
-    emerald: '#34D399'
+    emerald: '#34D399',
+    mythic: '#E879F9'
   })
 });
 
@@ -58,6 +63,8 @@ export const GAME_CONFIG = Object.freeze({
   thermalShutdownSec: 3.2,
   passiveCoolingPerSec: 12,
   blackboxInsuranceRate: 0.35,
+  vipBlackboxInsuranceRate: 0.50,
+  omegaWagerMultiplier: 2.5,
   weeklyAcCap: 350
 });
 
@@ -131,6 +138,7 @@ export const ROLES = Object.freeze({
     speedMetersPerSec: 5.8,
     primaryWeaponId: 'LMG_SUPPRESSOR',
     secondaryWeaponId: 'ASSAULT_RIFLE',
+    subGadgets: Object.freeze(['SENTINEL_TURRET', 'RAIL_MORTAR', 'DOME_APS']),
     passive: Object.freeze({
       name: 'Master Mechanist',
       description: 'Repairs Vanguard Frames 40% faster, carries 6 spare armor cells, and displays mech structural telemetry.'
@@ -243,6 +251,7 @@ export const ROLES = Object.freeze({
     speedMetersPerSec: 5.85,
     primaryWeaponId: 'ASSAULT_RIFLE',
     secondaryWeaponId: 'DMR_RIFLE',
+    subGadgets: Object.freeze(['KINETIC_ROD', 'THERMAL_CHAFF', 'LIDAR_SWEEP']),
     tWattDiscount: 0.10,
     passive: Object.freeze({
       name: 'A.E.G.I.S. Live Neural Uplink',
@@ -597,10 +606,307 @@ export const WEAPONS = Object.freeze({
   })
 });
 
+/**
+ * 6 Exotic Temporary / Volatile Burn-In Prototype Contraband Weapons.
+ * Single-sortie durability + live burn-in timer + FULL-LOOT droppable on death!
+ */
+export const TEMP_WEAPONS = Object.freeze({
+  XR99_SINGULARITY: Object.freeze({
+    id: 'XR99_SINGULARITY',
+    name: 'XR-99 "Singularity" Vortex Cannon',
+    shortName: 'Singularity Cannon',
+    archetype: 'Exotic Gravity Prototype',
+    isTemporary: true,
+    isMythic: true,
+    isHitscanOnly: false,
+    durabilityShots: 14,
+    magSize: 14,
+    burnInSeconds: 90,
+    reloadSec: 0,
+    damage: 195,
+    ap: 5,
+    rpm: 75,
+    projectileSpeed: 760,
+    optimalRangePx: 680,
+    rangePx: 920,
+    splashRadiusPx: 125,
+    vortexPullRadiusPx: 165,
+    vortexPullStrength: 260,
+    vortexDurationSec: 1.1,
+    heatPerShot: 9.5,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#A855F7',
+    specialBehavior: 'vortex_pull',
+    description: 'Spawns a micro-gravity implosion pulling nearby hostiles together before an AP5 singularity detonation.',
+    attachments: Object.freeze([])
+  }),
+
+  M404_HELLBORE: Object.freeze({
+    id: 'M404_HELLBORE',
+    name: 'M-404 "Hellbore" Thermite Plasma Lance',
+    shortName: 'Hellbore Plasma Lance',
+    archetype: 'Exotic Piercing Thermite',
+    isTemporary: true,
+    isMythic: true,
+    isHitscanOnly: false,
+    durabilityShots: 45,
+    magSize: 45,
+    burnInSeconds: 90,
+    reloadSec: 0,
+    damage: 74,
+    ap: 4,
+    rpm: 360,
+    projectileSpeed: 1240,
+    optimalRangePx: 720,
+    rangePx: 960,
+    maxPierceTargets: 4,
+    poolRadiusPx: 65,
+    poolDurationSec: 4.5,
+    poolDps: 95,
+    heatPerShot: 3.8,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#F97316',
+    specialBehavior: 'thermite_pierce_pool',
+    description: 'Pierces through up to 4 targets and leaves burning thermite pools that melt AP4 armor plating.',
+    attachments: Object.freeze([])
+  }),
+
+  ARC7_TEMPEST: Object.freeze({
+    id: 'ARC7_TEMPEST',
+    name: 'ARC-7 "Chain-Tempest" Tesla Caster',
+    shortName: 'Chain-Tempest Caster',
+    archetype: 'Exotic Arc-EMP Caster',
+    isTemporary: true,
+    isMythic: true,
+    isHitscanOnly: false,
+    durabilityShots: 32,
+    magSize: 32,
+    burnInSeconds: 90,
+    reloadSec: 0,
+    damage: 68,
+    ap: 4,
+    rpm: 240,
+    projectileSpeed: 1380,
+    optimalRangePx: 540,
+    rangePx: 740,
+    maxChainTargets: 4,
+    chainRadiusPx: 190,
+    chainFalloff: 0.78,
+    stunSec: 1.8,
+    heatPerShot: 4.2,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#38BDF8',
+    specialBehavior: 'chain_lightning_arc',
+    description: 'Arcs high-voltage lightning across up to 4 nearby enemies and stuns Vanguard mech actuators.',
+    attachments: Object.freeze([])
+  }),
+
+  V12_WIDOWMAKER: Object.freeze({
+    id: 'V12_WIDOWMAKER',
+    name: 'V-12 "Widowmaker" Smart-Lock Micro-Missile Pod',
+    shortName: 'Widowmaker Smart-Pod',
+    archetype: 'Exotic Homing Swarm Pod',
+    isTemporary: true,
+    isMythic: true,
+    isHitscanOnly: false,
+    durabilityShots: 24,
+    magSize: 24,
+    burnInSeconds: 90,
+    reloadSec: 0,
+    damage: 112,
+    ap: 4,
+    rpm: 190,
+    projectileSpeed: 820,
+    turnRateRadPerSec: 5.4,
+    homingRadiusPx: 460,
+    optimalRangePx: 780,
+    rangePx: 1050,
+    splashRadiusPx: 70,
+    heatPerShot: 4.6,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#F43F5E',
+    specialBehavior: 'homing_missile',
+    description: 'Launches smart-lock micro-missiles curving aggressively onto laser-painted or nearest hostiles.',
+    attachments: Object.freeze([])
+  }),
+
+  KV0_CHRONOSHEAR: Object.freeze({
+    id: 'KV0_CHRONOSHEAR',
+    name: 'KV-0 "Chrono-Shear" Stasis Railgun',
+    shortName: 'Chrono-Shear Railgun',
+    archetype: 'Exotic Cryo-Stasis Rail',
+    isTemporary: true,
+    isMythic: true,
+    isHitscanOnly: false,
+    durabilityShots: 10,
+    magSize: 10,
+    burnInSeconds: 90,
+    reloadSec: 0,
+    damage: 210,
+    ap: 5,
+    rpm: 55,
+    projectileSpeed: 1850,
+    optimalRangePx: 1450,
+    rangePx: 1750,
+    slowFactor: 0.65,
+    armorShatterTiers: 2,
+    stasisDurationSec: 4.0,
+    heatPerShot: 11.0,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#22D3EE',
+    specialBehavior: 'stasis_rail_shatter',
+    description: 'AP5 hyper-velocity beam freezing target mobility by 65% and brittle-shattering armor by -2 tiers.',
+    attachments: Object.freeze([])
+  }),
+
+  OMEGA1_GODHAMMER: Object.freeze({
+    id: 'OMEGA1_GODHAMMER',
+    name: 'OMEGA-1 "Godhammer" Orbital Beacon Rifle',
+    shortName: 'Godhammer Beacon Rifle',
+    archetype: 'Exotic Orbital Designator',
+    isTemporary: true,
+    isMythic: true,
+    isHitscanOnly: false,
+    durabilityShots: 8,
+    magSize: 8,
+    burnInSeconds: 75,
+    reloadSec: 0,
+    damage: 95,
+    ap: 5,
+    rpm: 50,
+    projectileSpeed: 1500,
+    optimalRangePx: 1200,
+    rangePx: 1500,
+    orbitalLanceDamage: 340,
+    orbitalLanceRadiusPx: 110,
+    orbitalDelaySec: 0.55,
+    heatPerShot: 13.5,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#F59E0B',
+    specialBehavior: 'micro_orbital_lance',
+    description: 'Paints micro-orbital AP5 kinetic sky lances directly onto any struck target or fortification.',
+    attachments: Object.freeze([])
+  })
+});
+
+export const TEMP_WEAPON_LIST = Object.freeze(Object.values(TEMP_WEAPONS));
+
+/**
+ * 8 Unpredictable Mid-Match Black-Swan Twist Anomalies
+ */
+export const ANOMALIES = Object.freeze({
+  CONTRABAND_DROP: Object.freeze({
+    id: 'CONTRABAND_DROP',
+    code: 'ANOM-01',
+    name: 'Black-Market Contraband Pod',
+    durationSec: 60,
+    minPhase: 1,
+    accentColor: '#A855F7',
+    headline: 'ORBITAL CONTRABAND POD INBOUND — VOLATILE PROTOTYPE DETECTED',
+    description: 'Calls down an unencrypted Contraband Drop-Pod carrying a live Temporary Prototype Weapon and HVT beacon.',
+    rewardHint: '1x Volatile Prototype Weapon Crate + +150 Salvage Scrap'
+  }),
+
+  DOUBLE_AGENT_HVT: Object.freeze({
+    id: 'DOUBLE_AGENT_HVT',
+    code: 'ANOM-02',
+    name: 'Syndicate Double-Agent HVT',
+    durationSec: 75,
+    minPhase: 1,
+    accentColor: '#F43F5E',
+    headline: 'ROGUE SYNDICATE DEFECTOR SPOTTED — INTERCEPT BEFORE EVAC',
+    description: 'A heavily-armed Kestrel Defector sprints across the sector carrying a Mythic Relic Blueprint and 50 AC cache.',
+    rewardHint: 'Mythic Relic Blueprint + 50 Aegis Credits + Lootable Prototype'
+  }),
+
+  GRAVITY_INVERSION: Object.freeze({
+    id: 'GRAVITY_INVERSION',
+    code: 'ANOM-03',
+    name: '0.25g Kessler Gravity Surge',
+    durationSec: 45,
+    minPhase: 1,
+    accentColor: '#22D3EE',
+    headline: 'ARTIFICIAL GRAVITY RELAY RUPTURED — 0.25G MICRO-GRAVITY SURGE',
+    description: '45-second 0.25g micro-gravity wave boosting squad movement speed, jump-jets, and ballistic velocity.',
+    rewardHint: '+30% Mobility & Zero Ballistic Drag Window'
+  }),
+
+  BLACKOUT_HUNT: Object.freeze({
+    id: 'BLACKOUT_HUNT',
+    code: 'ANOM-04',
+    name: 'Electromagnetic Blackout Hunt',
+    durationSec: 45,
+    minPhase: 2,
+    accentColor: '#38BDF8',
+    headline: 'SECTOR SOLAR-EMP BLACKOUT — OPTICAL & RADAR CONES COLLAPSED',
+    description: '45s electromagnetic darkness shrinking optical vision cones while doubling stealth, melee, and Recon LIDAR value.',
+    rewardHint: '2x Stealth Ambush Crit & Bonus Recon Telemetry XP'
+  }),
+
+  SWARM_FRENZY: Object.freeze({
+    id: 'SWARM_FRENZY',
+    code: 'ANOM-05',
+    name: 'Iron Swarm Overclock Frenzy',
+    durationSec: 50,
+    minPhase: 2,
+    accentColor: '#EF4444',
+    headline: 'ARCHON OVERCLOCK SIGNAL — IRON SWARM FRENZY WAVE DETECTED',
+    description: 'Autonomous Iron Swarm units enter turbo-aggression (+35% speed) but drop double T-Watts and Salvage Scrap.',
+    rewardHint: '2x Squad T-Watt & Salvage Bounty on Swarm Kills'
+  }),
+
+  ROGUE_CONVOY: Object.freeze({
+    id: 'ROGUE_CONVOY',
+    code: 'ANOM-06',
+    name: 'Armored Syndicate Treasury Convoy',
+    durationSec: 65,
+    minPhase: 2,
+    accentColor: '#F59E0B',
+    headline: 'ARMORED KESTREL TREASURY CONVOY CROSSING OUTER LANE',
+    description: 'An escorted MCV-9 Treasury Rig traverses the mechanized arterial carrying dual Zero-Point Cores.',
+    rewardHint: '2x Extracted Zero-Point Cores + Contraband Token'
+  }),
+
+  MYTHIC_CIPHER_VAULT: Object.freeze({
+    id: 'MYTHIC_CIPHER_VAULT',
+    code: 'ANOM-07',
+    name: 'Mythic Cipher Vault Unsealed',
+    durationSec: 70,
+    minPhase: 2,
+    accentColor: '#10B981',
+    headline: 'ANCIENT MERIDIAN CIPHER LOCK CRACKED — SECRET RELIC VAULT OPEN',
+    description: 'Unseals the sector hidden Cipher Relic Vault housing a permanent Mythic Trophy Relic and Prototype cache.',
+    rewardHint: '1x Mythic Boss/Anomaly Relic + Volatile Prototype Crate'
+  }),
+
+  OMEGA_EXTRACTION_WAGER: Object.freeze({
+    id: 'OMEGA_EXTRACTION_WAGER',
+    code: 'ANOM-08',
+    name: 'Protocol Omega Double-or-Nothing Wager',
+    durationSec: 30,
+    minPhase: 3,
+    accentColor: '#F59E0B',
+    headline: 'PROTOCOL OMEGA HIGH-STAKES EXTRACTION WAGER AVAILABLE [PRESS B]',
+    description: 'Wager your entire haul during Phase 3 for a 30s Elite Hunter siege: 2.5x Scrap & Medals + Mythic Relic Shard!',
+    rewardHint: '2.5x Salvage & War Medals + +45 SR + Mythic Shard + Contraband Token'
+  })
+});
+
+export const ANOMALY_LIST = Object.freeze(Object.values(ANOMALIES));
+
+/**
+ * 12 Architecturally Distinct Playable Stages across 3 Acts
+ */
 export const STAGE_LIST = Object.freeze([
+  // =========================================================================
+  // ACT I — SURFACE SHATTER (Sectors 01 - 04)
+  // =========================================================================
   Object.freeze({
     id: 'tartarus',
+    act: 1,
+    actTitle: 'Act I: Surface Shatter',
     sectorCode: 'SECTOR 01',
+    template: 'FOUNDRY_CRUCIBLE',
     name: 'Sector 01: Foundry Tartarus',
     shortName: 'Foundry Tartarus',
     subtitle: 'Zero-Point Alloy Smelting Crucible & Molten Slag Arterials',
@@ -615,7 +921,10 @@ export const STAGE_LIST = Object.freeze([
   }),
   Object.freeze({
     id: 'cosmodrome',
+    act: 1,
+    actTitle: 'Act I: Surface Shatter',
     sectorCode: 'SECTOR 02',
+    template: 'OPEN_TARMAC_TRENCHES',
     name: 'Sector 02: Glassed Cosmodrome',
     shortName: 'Glassed Cosmodrome',
     subtitle: 'Vitrified Launch Tarmac, ICBM Silos & Fallen Super-Gantry',
@@ -630,7 +939,10 @@ export const STAGE_LIST = Object.freeze([
   }),
   Object.freeze({
     id: 'helios',
+    act: 1,
+    actTitle: 'Act I: Surface Shatter',
     sectorCode: 'SECTOR 03',
+    template: 'CRYO_SHATTER_BASIN',
     name: 'Sector 03: Cryo-Vault Helios',
     shortName: 'Cryo-Vault Helios',
     subtitle: 'Sub-Zero Quantum AI Cleanroom & Fracturable Liquid-N2 Basin',
@@ -644,9 +956,34 @@ export const STAGE_LIST = Object.freeze([
     accentColor: PALETTE.cyan
   }),
   Object.freeze({
-    id: 'aegis',
+    id: 'meridian_slums',
+    act: 1,
+    actTitle: 'Act I: Surface Shatter',
     sectorCode: 'SECTOR 04',
-    name: 'Sector 04: Orbital Tether Aegis',
+    template: 'URBAN_ALLEY_MAZE',
+    name: 'Sector 04: Neon Black-Market Slums',
+    shortName: 'Meridian Black-Market',
+    subtitle: 'Dense Cyberpunk Hab-Blocks, Smuggler Alleys & Contraband Rooftops',
+    mode: 'PVPVE',
+    players: '16P (4x4vE Contested Drop)',
+    footprint: '1.15 x 1.15 km',
+    coolingModifier: 1.0,
+    gravityModifier: 1.0,
+    signatureHazard: 'EMP Neon Grid Surges, Hackable Rolling Shutters & Sniper Ziplines',
+    bossName: 'Kestrel "Nyx-01" Cyber-Blade Enforcer',
+    accentColor: PALETTE.mythic
+  }),
+
+  // =========================================================================
+  // ACT II — HIGH-ORBIT KESSLER RING (Sectors 05 - 08)
+  // =========================================================================
+  Object.freeze({
+    id: 'aegis',
+    act: 2,
+    actTitle: 'Act II: High-Orbit Kessler Ring',
+    sectorCode: 'SECTOR 05',
+    template: 'TETHER_TRAIN_CORRIDOR',
+    name: 'Sector 05: Orbital Tether Aegis',
     shortName: 'Orbital Tether Aegis',
     subtitle: 'Space Elevator Counterweight Dock, Mag-Lev Spine & 0.35g Domes',
     mode: 'PVPVE',
@@ -659,9 +996,124 @@ export const STAGE_LIST = Object.freeze([
     accentColor: PALETTE.emerald
   }),
   Object.freeze({
+    id: 'kestrel_citadel',
+    act: 2,
+    actTitle: 'Act II: High-Orbit Kessler Ring',
+    sectorCode: 'SECTOR 06',
+    template: 'TWIN_BRIDGE_CITADEL',
+    name: 'Sector 06: Kestrel Sky-Citadel',
+    shortName: 'Kestrel Sky-Citadel',
+    subtitle: 'Twin Armored Suspension Choke-Bridges & Syndicate Command Bastion',
+    mode: 'PVPVE',
+    players: '16P (4x4vE Contested Drop)',
+    footprint: '1.35 x 1.2 km',
+    coolingModifier: 1.05,
+    gravityModifier: 0.9,
+    signatureHazard: 'Automated AA Flak Curtains & Retractable Void Chasm Drawbridges',
+    bossName: 'Commander Vane\'s Twin-Rail Gunship "Sovereign"',
+    accentColor: PALETTE.crimson
+  }),
+  Object.freeze({
+    id: 'shipyard_void',
+    act: 2,
+    actTitle: 'Act II: High-Orbit Kessler Ring',
+    sectorCode: 'SECTOR 07',
+    template: 'ZERO_G_DERELICT_HULLS',
+    name: 'Sector 07: Zero-G Dreadnought Graveyard',
+    shortName: 'Dreadnought Graveyard',
+    subtitle: 'Shattered Capital-Ship Hulls, Mag-Boot Catwalks & Plasma Arcs',
+    mode: 'PVPVE',
+    players: '16P (4x4vE Contested Drop)',
+    footprint: '1.4 x 1.4 km',
+    coolingModifier: 1.15,
+    gravityModifier: 0.25,
+    signatureHazard: '0.25g Drift Chasms, Ruptured Warp-Core Radiation & Debris Squalls',
+    bossName: 'Void-Reaper Derelict Salvage Leviathan',
+    accentColor: PALETTE.cyan
+  }),
+  Object.freeze({
+    id: 'reactor_abyss',
+    act: 2,
+    actTitle: 'Act II: High-Orbit Kessler Ring',
+    sectorCode: 'SECTOR 08',
+    template: 'VOLCANIC_CALDERA_RING',
+    name: 'Sector 08: Geothermal Magma Core',
+    shortName: 'Geothermal Magma Core',
+    subtitle: 'Concentric Caldera Causeways Around an Exposed Fusion Torus',
+    mode: 'PVPVE',
+    players: '16P (4x4vE Contested Drop)',
+    footprint: '1.25 x 1.25 km',
+    coolingModifier: 0.78,
+    gravityModifier: 1.0,
+    signatureHazard: 'Periodic Plasma Vent Eruptions (+22% Heat) & Rotating Cooling Shield Walls',
+    bossName: 'Vulcan-XII Molten Core Colossus',
+    accentColor: PALETTE.amber
+  }),
+
+  // =========================================================================
+  // ACT III — DEEP-CORE & ENDGAME RAIDS (Sectors 09 - 12)
+  // =========================================================================
+  Object.freeze({
+    id: 'cryo_catacombs',
+    act: 3,
+    actTitle: 'Act III: Deep-Core & Endgame Raids',
+    sectorCode: 'SECTOR 09',
+    template: 'LABYRINTH_CATACOMBS',
+    name: 'Sector 09: Sub-Glacial AI Catacombs',
+    shortName: 'Sub-Glacial Catacombs',
+    subtitle: 'Claustrophobic Pre-Collapse Server Vaults & Acoustic Echo Tunnels',
+    mode: 'PVPVE',
+    players: '16P (4x4vE Contested Drop)',
+    footprint: '1.1 x 1.1 km',
+    coolingModifier: 1.30,
+    gravityModifier: 1.0,
+    signatureHazard: 'Shattering Cryo-Stalactites, Deep Fog-of-War Mazes & Neural Spoof Pulses',
+    bossName: 'Oracle-Frost Neural Hive Matriarch',
+    accentColor: PALETTE.cyan
+  }),
+  Object.freeze({
+    id: 'monolith_spire',
+    act: 3,
+    actTitle: 'Act III: Deep-Core & Endgame Raids',
+    sectorCode: 'SECTOR 10',
+    template: 'VERTICAL_ELEVATOR_SPIRE',
+    name: 'Sector 10: Orbital Elevator Spire',
+    shortName: 'Orbital Elevator Spire',
+    subtitle: 'Ascension Mag-Platform Ring, Outer Sniper Gantries & Ion Beams',
+    mode: 'PVPVE',
+    players: '16P (4x4vE Contested Drop)',
+    footprint: '1.2 x 1.2 km',
+    coolingModifier: 1.0,
+    gravityModifier: 0.65,
+    signatureHazard: 'Sweeping Ion-Tether Discharge Beams & High-Velocity Wind Shear Lanes',
+    bossName: 'Seraph-04 High-Altitude Rail Warden',
+    accentColor: PALETTE.emerald
+  }),
+  Object.freeze({
+    id: 'syndicate_vault',
+    act: 3,
+    actTitle: 'Act III: Deep-Core & Endgame Raids',
+    sectorCode: 'SECTOR 11',
+    template: 'HEIST_TREASURY_FORTRESS',
+    name: 'Sector 11: Contested High-Stakes Syndicate Treasury',
+    shortName: 'Syndicate Treasury',
+    subtitle: 'Triple-Locked Bullion Citadel, Laser Grids & Double-or-Nothing Helipad',
+    mode: 'PVPVE',
+    players: '16P (4x4vE Contested Drop)',
+    footprint: '1.3 x 1.3 km',
+    coolingModifier: 0.95,
+    gravityModifier: 1.0,
+    signatureHazard: 'Rotating Security Laser Curtains, Lockdown Bulkheads & Contraband Caches',
+    bossName: 'Gilded Juggernaut "Midas-Prime"',
+    accentColor: PALETTE.mythic
+  }),
+  Object.freeze({
     id: 'zerocore',
-    sectorCode: 'ENDGAME RAID',
-    name: 'Endgame Raid: The Zero Core',
+    act: 3,
+    actTitle: 'Act III: Deep-Core & Endgame Raids',
+    sectorCode: 'SECTOR 12 // RAID',
+    template: 'ZEROCORE_RAID',
+    name: 'Sector 12 — Endgame Co-op Raid: The Zero Core',
     shortName: 'The Zero Core',
     subtitle: '3-Encounter Synchronized Orbital Siege into the Singularity Chamber',
     mode: 'RAID',

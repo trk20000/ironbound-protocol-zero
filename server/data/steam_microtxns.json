@@ -1,0 +1,58 @@
+{
+  "1798749722495283": {
+    "appId": 3140900,
+    "orderId": "1798749722495283",
+    "transId": "720575940253790776",
+    "operatorId": "v2_audit_op_1798749722477",
+    "steamId64": "76561198000000001",
+    "packId": "pack_2200",
+    "aegisCreditsGranted": 2200,
+    "amountCentsUsd": 1999,
+    "currency": "USD",
+    "status": "FINALIZED",
+    "finalizedAt": "2026-12-31T20:42:02.495Z",
+    "signature": "7f3ffdc9f728117b4e749d6d2c42b1f104be64897a59591e6f8338370402c2f2"
+  },
+  "1798749903147671": {
+    "appId": 3140900,
+    "orderId": "1798749903147671",
+    "transId": "720575940231911263",
+    "operatorId": "v2_audit_op_1798749903120",
+    "steamId64": "76561198000000001",
+    "packId": "pack_2200",
+    "aegisCreditsGranted": 2200,
+    "amountCentsUsd": 1999,
+    "currency": "USD",
+    "status": "FINALIZED",
+    "finalizedAt": "2026-12-31T20:45:03.147Z",
+    "signature": "f6eb958cda1a29db820204fdd6cc7726af03be1f17c4a3c62c9f81c830fd14e6"
+  },
+  "1798749937462139": {
+    "appId": 3140900,
+    "orderId": "1798749937462139",
+    "transId": "720575940482457056",
+    "operatorId": "v2_audit_op_1798749937424",
+    "steamId64": "76561198000000001",
+    "packId": "pack_2200",
+    "aegisCreditsGranted": 2200,
+    "amountCentsUsd": 1999,
+    "currency": "USD",
+    "status": "FINALIZED",
+    "finalizedAt": "2026-12-31T20:45:37.462Z",
+    "signature": "af332395f54b83d2724db064ee78035c7d150f118dc8699afbd184bfc3d61ae4"
+  },
+  "1798750010004172": {
+    "appId": 3140900,
+    "orderId": "1798750010004172",
+    "transId": "720575940267549214",
+    "operatorId": "v2_audit_op_1798750009979",
+    "steamId64": "76561198000000001",
+    "packId": "pack_2200",
+    "aegisCreditsGranted": 2200,
+    "amountCentsUsd": 1999,
+    "currency": "USD",
+    "status": "FINALIZED",
+    "finalizedAt": "2026-12-31T20:46:50.004Z",
+    "signature": "1001baaddb2c7966cb15887f01095fa35b59f44ed604c31ab888f94a62983129"
+  }
+}

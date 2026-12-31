@@ -1,10 +1,159 @@
 // IRONBOUND: PROTOCOL ZERO — Combat Operators, Role Abilities, Deployables & 8 Cross-Role Combos
 // Implements Chapter 02 GDD Sections 1.1–2.2 (Native ES Module for Browser & Node.js >=20)
 
+import * as Constants from './constants.js';
 import { PALETTE, SCALE, GAME_CONFIG, ROLES, WEAPONS } from './constants.js';
 import { computeArmorDamage } from './ballistics.js';
 
 const PX_PER_M = Number(SCALE) || 10;
+
+const FALLBACK_TEMP_WEAPONS = {
+  XR99_SINGULARITY: {
+    id: 'XR99_SINGULARITY',
+    name: 'XR-99 "Singularity" Vortex Cannon',
+    isTemporary: true,
+    durabilityShots: 14,
+    burnInSeconds: 90,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#A855F7',
+    specialBehavior: 'vortex_pull',
+    damage: 165,
+    ap: 5,
+    rpm: 85,
+    projectileSpeed: 760,
+    rangePx: 920,
+    splashRadiusPx: 95,
+    heatPerShot: 7.5
+  },
+  M404_HELLBORE: {
+    id: 'M404_HELLBORE',
+    name: 'M-404 "Hellbore" Thermite Plasma Lance',
+    isTemporary: true,
+    durabilityShots: 45,
+    burnInSeconds: 90,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#F97316',
+    specialBehavior: 'thermite_pierce_pool',
+    damage: 52,
+    ap: 4,
+    rpm: 420,
+    projectileSpeed: 1050,
+    rangePx: 780,
+    heatPerShot: 3.2
+  },
+  ARC7_TEMPEST: {
+    id: 'ARC7_TEMPEST',
+    name: 'ARC-7 "Chain-Tempest" Tesla Caster',
+    isTemporary: true,
+    durabilityShots: 32,
+    burnInSeconds: 90,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#38BDF8',
+    specialBehavior: 'chain_lightning_arc',
+    damage: 68,
+    ap: 4,
+    rpm: 220,
+    projectileSpeed: 1180,
+    rangePx: 640,
+    heatPerShot: 4.5
+  },
+  V12_WIDOWMAKER: {
+    id: 'V12_WIDOWMAKER',
+    name: 'V-12 "Widowmaker" Smart-Lock Micro-Missile Pod',
+    isTemporary: true,
+    durabilityShots: 24,
+    burnInSeconds: 90,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#EF4444',
+    specialBehavior: 'homing_missile',
+    damage: 88,
+    ap: 4,
+    rpm: 260,
+    projectileSpeed: 680,
+    rangePx: 980,
+    splashRadiusPx: 55,
+    heatPerShot: 4.0
+  },
+  KV0_CHRONOSHEAR: {
+    id: 'KV0_CHRONOSHEAR',
+    name: 'KV-0 "Chrono-Shear" Stasis Railgun',
+    isTemporary: true,
+    durabilityShots: 10,
+    burnInSeconds: 90,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#22D3EE',
+    specialBehavior: 'stasis_rail_shatter',
+    damage: 195,
+    ap: 5,
+    rpm: 65,
+    projectileSpeed: 1750,
+    rangePx: 1450,
+    heatPerShot: 11.0
+  },
+  OMEGA1_GODHAMMER: {
+    id: 'OMEGA1_GODHAMMER',
+    name: 'OMEGA-1 "Godhammer" Orbital Beacon Rifle',
+    isTemporary: true,
+    durabilityShots: 8,
+    burnInSeconds: 75,
+    dropOnDeathLootable: true,
+    hvtGlowColor: '#F59E0B',
+    specialBehavior: 'micro_orbital_lance',
+    damage: 240,
+    ap: 5,
+    rpm: 55,
+    projectileSpeed: 1500,
+    rangePx: 1350,
+    splashRadiusPx: 85,
+    heatPerShot: 12.5
+  }
+};
+
+export function resolveTempWeaponSpec(idOrSpec) {
+  const catalog = Constants.TEMP_WEAPONS || FALLBACK_TEMP_WEAPONS;
+  if (!idOrSpec) return null;
+  if (typeof idOrSpec === 'object') {
+    const key = String(idOrSpec.id || idOrSpec.weaponId || '').toUpperCase();
+    const base = catalog[key] || FALLBACK_TEMP_WEAPONS[key] || {};
+    const merged = { ...base, ...idOrSpec, isTemporary: true, dropOnDeathLootable: true };
+    if (!merged.id) merged.id = key || 'XR99_SINGULARITY';
+    merged.durabilityShots = Number(merged.durabilityShots ?? base.durabilityShots ?? 14);
+    merged.burnInSeconds = Number(merged.burnInSeconds ?? base.burnInSeconds ?? 90);
+    return merged;
+  }
+  const key = String(idOrSpec).toUpperCase();
+  const found = catalog[key] || FALLBACK_TEMP_WEAPONS[key];
+  if (!found) return null;
+  return { ...found, isTemporary: true, dropOnDeathLootable: true };
+}
+
+export function createLootableContrabandCrate({ x, y, weaponSpec, remainingAmmo, remainingTimer, droppedBy = null, droppedByTeam = null }) {
+  const spec = resolveTempWeaponSpec(weaponSpec) || FALLBACK_TEMP_WEAPONS.XR99_SINGULARITY;
+  const shots = Math.max(1, Number(remainingAmmo ?? spec.durabilityShots) || 1);
+  const timer = Math.max(15, Number(remainingTimer ?? spec.burnInSeconds) || 60);
+  return {
+    id: `crate_contraband_${nextEntitySeq++}`,
+    type: 'CONTRABAND_CRATE',
+    x: Number(x) || 0,
+    y: Number(y) || 0,
+    radius: 16,
+    weaponId: spec.id,
+    weaponName: spec.name,
+    weaponSpec: spec,
+    remainingAmmo: shots,
+    durabilityShots: shots,
+    remainingTimer: timer,
+    burnInSeconds: timer,
+    hvtGlowColor: spec.hvtGlowColor || '#A855F7',
+    specialBehavior: spec.specialBehavior,
+    isMythic: true,
+    isContraband: true,
+    droppedBy,
+    droppedByTeam,
+    looted: false,
+    alive: true
+  };
+}
 
 const ROLE_DEFAULTS = {
   BREACHER: {
@@ -294,6 +443,31 @@ export class Operator {
 
     this.zpcCarried = Number(cfg.zpcCarried) || 0;
     this.scrapCarried = Number(cfg.scrapCarried) || 0;
+    this.emPingTimer = 4.0;
+    this.emPingActive = false;
+
+    // v2.0 Volatile Temporary Prototype Contraband Weapon System (Full-Loot Droppable on Death!)
+    this.tempWeapon = null;
+    this.tempAmmo = 0;
+    this.tempBurnTimer = 0;
+    this.useTempWeaponActive = false;
+    this.lastDroppedContrabandCrate = null;
+    this._lastWorld = null;
+    this._lastEvents = null;
+    if (cfg.tempWeapon) {
+      this.equipTempWeapon(cfg.tempWeapon, cfg.tempAmmo, cfg.tempBurnTimer);
+    }
+
+    // v2.0 Explicit Sub-Gadget Cycling for [C] / [Alt+E]
+    const subGadgetMap = {
+      ENGINEER: ['SENTINEL_TURRET', 'RAIL_MORTAR', 'DOME_APS'],
+      COMMANDER: ['KINETIC_ROD', 'CHAFF_SMOKE', 'LIDAR_SWEEP'],
+      BREACHER: ['EMP_THERMITE', 'THERMITE', 'EMP'],
+      RECON: ['ECM_SPOOFER', 'CYBER_HACK']
+    };
+    this.subGadgetList = subGadgetMap[this.roleId] || ['DEFAULT'];
+    this.subGadgetIndex = 0;
+    this.selectedSubGadget = this.subGadgetList[0];
 
     this.alive = cfg.alive !== undefined ? Boolean(cfg.alive) : true;
     this.downed = Boolean(cfg.downed);
@@ -361,6 +535,86 @@ export class Operator {
     this.ammo = this.weapon.magSize;
     this.reloading = false;
     this.reloadTimer = 0;
+  }
+
+  equipTempWeapon(tempWeaponIdOrSpec, remainingAmmo = null, remainingTimer = null) {
+    let specInput = tempWeaponIdOrSpec;
+    let ammoOverride = remainingAmmo;
+    let timerOverride = remainingTimer;
+    if (tempWeaponIdOrSpec && typeof tempWeaponIdOrSpec === 'object' && tempWeaponIdOrSpec.weaponId) {
+      specInput = tempWeaponIdOrSpec.weaponSpec || tempWeaponIdOrSpec.weaponId;
+      if (ammoOverride === null) ammoOverride = tempWeaponIdOrSpec.remainingAmmo ?? tempWeaponIdOrSpec.durabilityShots;
+      if (timerOverride === null) timerOverride = tempWeaponIdOrSpec.remainingTimer ?? tempWeaponIdOrSpec.burnInSeconds;
+    }
+    const spec = resolveTempWeaponSpec(specInput);
+    if (!spec) return null;
+    this.tempWeapon = spec;
+    this.tempAmmo = Math.max(1, Number(ammoOverride ?? spec.durabilityShots) || spec.durabilityShots);
+    this.tempBurnTimer = Math.max(1, Number(timerOverride ?? spec.burnInSeconds) || spec.burnInSeconds);
+    this.useTempWeaponActive = true;
+    return this.tempWeapon;
+  }
+
+  toggleTempWeapon() {
+    if (!this.tempWeapon || this.tempAmmo <= 0 || this.tempBurnTimer <= 0) {
+      this.useTempWeaponActive = false;
+      return false;
+    }
+    this.useTempWeaponActive = !this.useTempWeaponActive;
+    return this.useTempWeaponActive;
+  }
+
+  cycleSubGadget() {
+    if (!Array.isArray(this.subGadgetList) || this.subGadgetList.length === 0) return null;
+    this.subGadgetIndex = (this.subGadgetIndex + 1) % this.subGadgetList.length;
+    this.selectedSubGadget = this.subGadgetList[this.subGadgetIndex];
+    return this.selectedSubGadget;
+  }
+
+  _dropContrabandOnDeath(world = null, events = null, callbacks = null) {
+    if (!this.tempWeapon || this.tempAmmo <= 0 || this.tempBurnTimer <= 0) {
+      return null;
+    }
+    const targetWorld = world || this._lastWorld;
+    const targetEvents = events || this._lastEvents;
+    const crate = createLootableContrabandCrate({
+      x: this.x,
+      y: this.y,
+      weaponSpec: this.tempWeapon,
+      remainingAmmo: this.tempAmmo,
+      remainingTimer: this.tempBurnTimer,
+      droppedBy: this.id,
+      droppedByTeam: this.team
+    });
+    this.lastDroppedContrabandCrate = crate;
+    this.tempWeapon = null;
+    this.tempAmmo = 0;
+    this.tempBurnTimer = 0;
+    this.useTempWeaponActive = false;
+
+    if (targetWorld) {
+      if (typeof targetWorld.spawnContrabandCrate === 'function') {
+        targetWorld.spawnContrabandCrate(crate);
+      } else {
+        if (!Array.isArray(targetWorld.lootCrates)) targetWorld.lootCrates = [];
+        targetWorld.lootCrates.push(crate);
+      }
+    }
+    if (Array.isArray(targetEvents)) {
+      targetEvents.push({
+        type: 'CONTRABAND_DROPPED',
+        crate,
+        weaponId: crate.weaponId,
+        operatorId: this.id,
+        team: this.team,
+        x: crate.x,
+        y: crate.y
+      });
+    }
+    if (callbacks && typeof callbacks.onContrabandDropped === 'function') {
+      callbacks.onContrabandDropped(crate, this);
+    }
+    return crate;
   }
 
   startReload() {
@@ -451,8 +705,49 @@ export class Operator {
 
   update(dt, world = null, context = null) {
     if (!this.alive) return;
+    if (world) this._lastWorld = world;
+    if (context?.events) this._lastEvents = context.events;
 
     this.outOfCombatTimer += dt;
+
+    // Tick Volatile Temporary Prototype Weapon Burn-In Timer
+    if (this.tempWeapon) {
+      this.tempBurnTimer = Math.max(0, this.tempBurnTimer - dt);
+      if (this.tempBurnTimer <= 0 || this.tempAmmo <= 0) {
+        const expiredId = this.tempWeapon.id;
+        this.tempWeapon = null;
+        this.tempAmmo = 0;
+        this.tempBurnTimer = 0;
+        this.useTempWeaponActive = false;
+        if (Array.isArray(context?.events)) {
+          context.events.push({ type: 'TEMP_WEAPON_BURNOUT', operatorId: this.id, weaponId: expiredId });
+        }
+      }
+    }
+
+    // Periodic ZPC Carrier EM Ping (unless shielded inside MCV-9 Anvil APC!)
+    if (this.zpcCarried > 0 && !this.inMechId) {
+      this.emPingTimer -= dt;
+      if (this.emPingTimer <= 0) {
+        this.emPingTimer = 4.0;
+        this.emPingActive = true;
+        this.emRadiusPx = Math.max(this.emRadiusPx, 120 * PX_PER_M);
+        if (Array.isArray(context?.events)) {
+          context.events.push({
+            type: 'ZPC_CARRIER_EM_PING',
+            operatorId: this.id,
+            team: this.team,
+            x: this.x,
+            y: this.y,
+            zpcCarried: this.zpcCarried
+          });
+        }
+      } else if (this.emPingTimer < 3.2) {
+        this.emPingActive = false;
+      }
+    } else {
+      this.emPingActive = false;
+    }
 
     if (this.downed) {
       this.vx = 0;
@@ -463,6 +758,7 @@ export class Operator {
         this.alive = false;
         this.downed = false;
         this.blackboxDropped = true;
+        this._dropContrabandOnDeath(world, context?.events, context?.callbacks);
       }
       this._tickStatusEffects(dt);
       this._updateDeployables(dt, world, context);
@@ -673,9 +969,9 @@ export class Operator {
       }
     }
 
-    // ZPC back-harness penalty (-12% sprint/move speed per GDD 1.7)
+    // ZPC back-harness encumbrance (-10% sprint/move speed per carried ZPC!)
     if (this.zpcCarried > 0) {
-      speedPx *= 0.88;
+      speedPx *= Math.max(0.5, 1 - 0.10 * this.zpcCarried);
     }
 
     // Cryo-Frost slow (up to -30%, supports both statusEffects.cryoFrost and world ent.cryoFrost)
@@ -740,33 +1036,46 @@ export class Operator {
   }
 
   tryFire(ballistics, world = null, targets = [], callbacks = {}) {
-    if (!this.alive || this.downed || this.inMechId || this.reloading) return false;
+    if (!this.alive || this.downed || this.inMechId) return false;
+    if (world) this._lastWorld = world;
     if (this.fireCooldown > 0) return false;
 
-    if (this.ammo <= 0) {
-      this.startReload();
-      return false;
+    const firingTemp = Boolean(
+      this.useTempWeaponActive && this.tempWeapon && this.tempAmmo > 0 && this.tempBurnTimer > 0
+    );
+
+    if (!firingTemp) {
+      if (this.reloading) return false;
+      if (this.ammo <= 0) {
+        this.startReload();
+        return false;
+      }
     }
 
-    const rpm = Number(this.weapon.rpm) || 600;
+    const activeWeapon = firingTemp ? this.tempWeapon : this.weapon;
+    const rpm = Number(activeWeapon.rpm) || 600;
     let interval = 60 / rpm;
     if (this.purgeBuffTimer > 0) interval /= 1.25; // Active Coolant Purge overcharge fire-rate buff!
     if (this.statusEffects.commandPulseTimer > 0) interval /= 1.1;
     if (this.statusEffects.aegisOverwatchTimer > 0) interval /= 1.15;
 
     this.fireCooldown = interval;
-    this.ammo -= 1;
+    if (firingTemp) {
+      this.tempAmmo -= 1;
+    } else {
+      this.ammo -= 1;
+    }
     this.consecutiveShots += 1;
 
     const heatMult =
       (this.purgeBuffTimer > 0 ? 0.5 : 1.0) *
       (world?.coolingModifier && world.coolingModifier > 1 ? 0.75 : 1.0);
-    this.addHeat((this.weapon.heatPerShot || 3.0) * heatMult);
+    this.addHeat((activeWeapon.heatPerShot || 3.0) * heatMult);
 
     this.acousticRadiusPx = Math.max(this.acousticRadiusPx, 95 * PX_PER_M);
 
-    const pellets = Math.max(1, Number(this.weapon.pellets) || 1);
-    const baseSpread = Number(this.weapon.spreadRad) || 0;
+    const pellets = Math.max(1, Number(activeWeapon.pellets) || 1);
+    const baseSpread = Number(activeWeapon.spreadRad) || 0;
     const braceMult = this.statusEffects.aegisOverwatchTimer > 0 || this.statusEffects.shieldActive ? 0.45 : 1.0;
     const dmgMult = this.purgeBuffTimer > 0 ? 1.1 : 1.0;
 
@@ -775,8 +1084,7 @@ export class Operator {
         let offset = 0;
         if (pellets > 1) {
           offset = ((i / (pellets - 1)) - 0.5) * baseSpread * 2 * braceMult;
-        } else if (this.consecutiveShots > 12) {
-          // Stage 3 Deterministic Thermal Barrel Harmonic (Shots 13+, zero random ADS bloom!)
+        } else if (this.consecutiveShots > 12 && !firingTemp) {
           offset = Math.sin(this.consecutiveShots * 0.85) * 0.012 * braceMult;
         }
         ballistics.fire(
@@ -786,9 +1094,11 @@ export class Operator {
             x: this.x + Math.cos(this.angle) * (this.radius + 2),
             y: this.y + Math.sin(this.angle) * (this.radius + 2),
             angle: this.angle + offset,
-            weapon: this.weapon,
+            weapon: activeWeapon,
+            isTemporaryWeapon: firingTemp,
+            specialBehavior: activeWeapon.specialBehavior || null,
             damageMultiplier: dmgMult,
-            isTopAttack: false
+            isTopAttack: activeWeapon.specialBehavior === 'micro_orbital_lance'
           },
           world,
           targets,
@@ -797,7 +1107,11 @@ export class Operator {
       }
     }
 
-    if (this.ammo <= 0) {
+    if (firingTemp && this.tempAmmo <= 0) {
+      this.tempWeapon = null;
+      this.tempBurnTimer = 0;
+      this.useTempWeaponActive = false;
+    } else if (!firingTemp && this.ammo <= 0) {
       this.startReload();
     }
     return true;
@@ -899,7 +1213,7 @@ export class Operator {
     if (slot === 'e') {
       // Dual-Mode Thermite / EMP Breach Charge
       this._consumeAbilitySlot('e');
-      const mode = String(context.mode || 'EMP_THERMITE').toUpperCase();
+      const mode = String(context.mode || this.selectedSubGadget || 'EMP_THERMITE').toUpperCase();
       const charge = {
         id: `dep_breach_${nextEntitySeq++}`,
         ownerId: this.id,
@@ -946,6 +1260,15 @@ export class Operator {
       if (enemy && enemy.alive && enemy.team !== this.team && distSq(this.x, this.y, enemy.x, enemy.y) <= ramR2) {
         if (typeof enemy.takeDamage === 'function') {
           enemy.takeDamage(145, 4, this.statusEffects.exoRamAngle, false);
+        }
+        // Recon Blackout EMP Cyber-Hijack on autonomous enemy Goliath Crawlers!
+        if (enemy.frameType === 'GOLIATH' || enemy.autonomous) {
+          if (typeof enemy.hijack === 'function') {
+            enemy.hijack(this.team, 25.0);
+          } else {
+            enemy.hijackedTeam = this.team;
+            enemy.team = this.team;
+          }
         }
         if (enemy.statusEffects) {
           enemy.statusEffects.actuatorLockTimer = Math.max(enemy.statusEffects.actuatorLockTimer || 0, 1.8);
@@ -1044,6 +1367,8 @@ export class Operator {
         const hasPaintedEnemy = enemies.some((e) => e?.alive && e?.statusEffects?.laserPaintedTimer > 0);
         if (hasPaintedEnemy) {
           constructType = 'RAIL_MORTAR';
+        } else if (this.selectedSubGadget && ['SENTINEL_TURRET', 'RAIL_MORTAR', 'DOME_APS'].includes(this.selectedSubGadget)) {
+          constructType = this.selectedSubGadget;
         } else {
           const types = ['SENTINEL_TURRET', 'DOME_APS', 'RAIL_MORTAR'];
           constructType = types[this.eConstructCycle % types.length];
@@ -1219,6 +1544,24 @@ export class Operator {
         }
       }
 
+      // Cyber-Deck Remote Override of hostile autonomous Goliath Crawlers within 25m!
+      const hostilesAndMechs = [...enemies, ...(context.mechs || [])];
+      const hackR2 = (25 * PX_PER_M) ** 2;
+      for (const m of hostilesAndMechs) {
+        if (m && m.alive && m.team !== this.team && (m.frameType === 'GOLIATH' || m.autonomous)) {
+          if (distSq(tx, ty, m.x, m.y) <= hackR2) {
+            if (typeof m.hijack === 'function') {
+              m.hijack(this.team, 35.0);
+            } else {
+              m.hijackedTeam = this.team;
+              m.team = this.team;
+            }
+            hackedId = m.id;
+            break;
+          }
+        }
+      }
+
       const spoofer = {
         id: `dep_ecm_${nextEntitySeq++}`,
         ownerId: this.id,
@@ -1253,6 +1596,15 @@ export class Operator {
         if (enemy.isMicroDrone) {
           enemy.hp = 0;
           enemy.alive = false;
+        }
+        // Recon Blackout EMP Cyber-Hijack on autonomous enemy Goliath Crawlers!
+        if (enemy.frameType === 'GOLIATH' || enemy.autonomous) {
+          if (typeof enemy.hijack === 'function') {
+            enemy.hijack(this.team, 25.0);
+          } else {
+            enemy.hijackedTeam = this.team;
+            enemy.team = this.team;
+          }
         }
         if (enemy.statusEffects) {
           enemy.statusEffects.empGlitchTimer = Math.max(enemy.statusEffects.empGlitchTimer || 0, 6.5);
@@ -1361,7 +1713,7 @@ export class Operator {
 
     if (slot === 'e') {
       // Orbital Stratagem Uplink: KINETIC_ROD (950 AP5), CHAFF_SMOKE (28m IR smoke), or LIDAR_SWEEP
-      const stratagem = String(context.stratagem || 'KINETIC_ROD').toUpperCase();
+      const stratagem = String(context.stratagem || this.selectedSubGadget || 'KINETIC_ROD').toUpperCase();
       const costMap = { KINETIC_ROD: 45, CHAFF_SMOKE: 30, LIDAR_SWEEP: 35 };
       const discount = context.anvilAnchored ? 0.8 : 1.0;
       const chargeCost = Math.round((costMap[stratagem] || 40) * discount);
@@ -1759,11 +2111,13 @@ export class Operator {
 
     if (isTrueCollapse) {
       this.hp = Math.max(0, this.hp - rawDmg);
+      let droppedCrate = null;
       if (this.hp <= 0) {
         this.alive = false;
         this.downed = false;
+        droppedCrate = this._dropContrabandOnDeath();
       }
-      return { damage: rawDmg, ricochet: false, penetrated: true, killed: !this.alive, downed: this.downed, absorbedByShield: 0 };
+      return { damage: rawDmg, ricochet: false, penetrated: true, killed: !this.alive, downed: this.downed, absorbedByShield: 0, droppedCrate };
     }
 
     // Determine whether strike hits frontal cone vs flank/rear
@@ -1863,7 +2217,8 @@ export class Operator {
       }
     }
 
-    // 3. Core HP & DBNO / Instant Overkill
+    // 3. Core HP & DBNO / Instant Overkill + Full-Loot Contraband Drop on Death!
+    let droppedCrate = null;
     if (this.downed) {
       this.bleedoutHp -= remaining;
       if (this.bleedoutHp <= 0) {
@@ -1871,6 +2226,7 @@ export class Operator {
         this.alive = false;
         this.downed = false;
         this.blackboxDropped = true;
+        droppedCrate = this._dropContrabandOnDeath();
       }
     } else if (remaining > 0) {
       this.hp -= remaining;
@@ -1881,6 +2237,7 @@ export class Operator {
           this.alive = false;
           this.downed = false;
           this.blackboxDropped = true;
+          droppedCrate = this._dropContrabandOnDeath();
         } else {
           this.downed = true;
           this.bleedoutHp = 120;
@@ -1896,7 +2253,8 @@ export class Operator {
       penetrated,
       killed: !this.alive,
       downed: this.downed,
-      absorbedByShield
+      absorbedByShield,
+      droppedCrate
     };
   }
 }

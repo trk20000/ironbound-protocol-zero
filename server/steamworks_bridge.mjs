@@ -1,10 +1,11 @@
 /**
- * IRONBOUND: PROTOCOL ZERO — Steamworks SDK v1.61+ Server & Client Bridge Layer
+ * IRONBOUND: PROTOCOL ZERO (v2.0) — Steamworks SDK v1.61+ Server & Client Bridge Layer
  *
  * Provides:
  *  - Official Steam AppID, Steam Datagram Relay (SDR), and Steam Deck Verified config
- *  - 24 Launch Steam Achievements registry with persistent JSON unlock ledger
- *  - Dynamic Steam Rich Presence formatter (`ISteamFriends`)
+ *  - 36 Launch & v2.0 Expansion Steam Achievements registry with persistent JSON unlock ledger
+ *  - `ISteamMicroTxn` sandbox transaction authorization & HMAC-signed finalization helper
+ *  - Dynamic Steam Rich Presence formatter (`ISteamFriends`) across all 12 Acts I-III sectors
  *  - VAC / Easy Anti-Cheat (EAC) session ticket validation interface (`ISteamUserAuth`)
  *  - Steam Input Action Set manifest (`steam_input_manifest.vdf`) parser & validator
  */
@@ -20,6 +21,7 @@ const __dirname = path.dirname(__filename);
 export const STEAM_APP_CONFIG = Object.freeze({
   appId: 3140900,
   title: "IRONBOUND: PROTOCOL ZERO",
+  version: "2.0.0",
   sdkVersion: "1.61",
   sdrAnycastRelay: true,
   easyAntiCheatProtected: true,
@@ -32,13 +34,15 @@ export const STEAM_APP_CONFIG = Object.freeze({
     deluxeDlcAppId: 3140910,
     deluxePriceUsd: 49.99,
     warbondUnitUsd: 9.99,
+    vanguardPrimeVipUsd: 14.99,
   },
 });
 
 /**
- * Complete 24-Achievement Launch Registry for IRONBOUND: PROTOCOL ZERO.
+ * Complete 36-Achievement Registry (24 Core Launch + 12 v2.0 Expansion Achievements).
  */
 export const STEAM_ACHIEVEMENTS = Object.freeze([
+  // --- Core Operations & Extraction (1-2) ---
   {
     id: "ACH_FIRST_DROP",
     apiName: "STAT_FIRST_ORBITAL_INSERTION",
@@ -55,6 +59,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
     category: "Core Operations",
     hidden: false,
   },
+  // --- Combat Mastery & Squad Synergy (3-7) ---
   {
     id: "ACH_COOLANT_ACE",
     apiName: "STAT_PERFECT_COOLANT_PURGES",
@@ -95,6 +100,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
     category: "Squad Synergy",
     hidden: false,
   },
+  // --- Vanguard Frames & Counterplay (8-11) ---
   {
     id: "ACH_BULWARK_SIEGE",
     apiName: "STAT_DEPLOY_VF01_BULWARK",
@@ -127,6 +133,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
     category: "Vanguard Frames",
     hidden: false,
   },
+  // --- Vaults, Bunkers & Original Bosses (12-18) ---
   {
     id: "ACH_VAULT_RAIDER",
     apiName: "STAT_ZPC_VAULT_BREACH",
@@ -171,7 +178,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
     id: "ACH_AEGIS_MAGLEV",
     apiName: "STAT_BOSS_MAGLEV_ZEROTRAIN",
     name: "Great Orbital Train Heist",
-    description: "Board and strip the Armored Mag-Lev Zero-Train in 0.35g across Sector 04: Orbital Tether Aegis.",
+    description: "Board and strip the Armored Mag-Lev Zero-Train in 0.35g across Orbital Tether Aegis.",
     category: "Sector Bosses",
     hidden: false,
   },
@@ -183,6 +190,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
     category: "Endgame Raid",
     hidden: false,
   },
+  // --- AI Overwatch, Warbonds & Ranked (19-24) ---
   {
     id: "ACH_OVERWATCH_VOICE",
     apiName: "STAT_AEGIS_LIVE_COMMAND",
@@ -211,7 +219,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
     id: "ACH_PROTOCOL_GOLD",
     apiName: "STAT_RANKED_GOLD_TACTICIAN",
     name: "Gold Tactician",
-    description: "Reach Gold Tactician tier (1,500+ SR) in the Protocol Trials competitive ranked ladder.",
+    description: "Reach Gold Tactician tier (2,000+ SR) in the Protocol Trials competitive ranked ladder.",
     category: "Ranked",
     hidden: false,
   },
@@ -231,14 +239,126 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
     category: "Community",
     hidden: false,
   },
+  // --- v2.0 Top-5 Global Tier Expansion Achievements (25-36) ---
+  {
+    id: "ACH_CONTRABAND_KINGPIN",
+    apiName: "STAT_CONTRABAND_STOLEN_AND_EXTRACTED",
+    name: "Contraband Kingpin",
+    description: "Eliminate a rival wielding a Volatile Prototype Weapon, steal their dropped Contraband Crate, and extract alive.",
+    category: "Contraband Warfare",
+    hidden: false,
+  },
+  {
+    id: "ACH_OMEGA_GAMBLER",
+    apiName: "STAT_OMEGA_EXTRACTION_WAGER_WON",
+    name: "Protocol Omega Gambler",
+    description: "Trigger and survive a Phase 3 Double-or-Nothing Protocol Omega Extraction Wager (2.5x Scrap & War Medals).",
+    category: "High-Stakes Twists",
+    hidden: false,
+  },
+  {
+    id: "ACH_ARCHON_SLAYER",
+    apiName: "STAT_ARCHON_ZERO_OMEGA_MUTATOR",
+    name: "Archon Slayer",
+    description: "Defeat 3-phase ARCHON-ZERO in The Zero Core under an active Omega Raid Mutator or Double-or-Nothing Wager.",
+    category: "Endgame Raid",
+    hidden: false,
+  },
+  {
+    id: "ACH_TWELVE_SECTORS_DOMINATED",
+    apiName: "STAT_ALL_12_STAGES_CLEARED",
+    name: "All 12 Sectors Dominated",
+    description: "Extract victoriously across all 12 playable sectors spanning Acts I, II, and III of the Meridian Shatter.",
+    category: "Campaign Mastery",
+    hidden: false,
+  },
+  {
+    id: "ACH_RODEO_CORE_THIEF",
+    apiName: "STAT_RODEO_CONTRABAND_CORE_STEAL",
+    name: "Rodeo Core Thief",
+    description: "Execute a player Rodeo Hatch Breach on a hostile mech and rip a Volatile Contraband Weapon Core from its hull.",
+    category: "Contraband Warfare",
+    hidden: false,
+  },
+  {
+    id: "ACH_CYBER_HIJACKER",
+    apiName: "STAT_GOLIATH_CYBER_HIJACK",
+    name: "Autonomous Traitor",
+    description: "Cyber-hijack an enemy Goliath Mk.IV Breaching Crawler onto your squad's IFF network using Recon Blackout EW.",
+    category: "Squad Synergy",
+    hidden: false,
+  },
+  {
+    id: "ACH_SINGULARITY_COLLAPSE",
+    apiName: "STAT_XR99_MULTI_IMPLOSION",
+    name: "Event Horizon",
+    description: "Implode 3 or more hostiles in a single XR-99 'Singularity' Vortex Cannon micro-gravity detonation.",
+    category: "Contraband Warfare",
+    hidden: false,
+  },
+  {
+    id: "ACH_GODHAMMER_BEACON",
+    apiName: "STAT_OMEGA1_ORBITAL_LANCE_KILL",
+    name: "Voice of Godhammer",
+    description: "Obliterate an Apex Boss or Rival Vanguard Frame with the OMEGA-1 'Godhammer' Orbital Beacon Rifle.",
+    category: "Contraband Warfare",
+    hidden: false,
+  },
+  {
+    id: "ACH_BLACK_SWAN_SURVIVOR",
+    apiName: "STAT_DUAL_ANOMALY_EXTRACTION",
+    name: "Black-Swan Adaptability",
+    description: "Extract successfully after adapting to 2 mid-match Black-Swan Anomaly twists in a single operation.",
+    category: "High-Stakes Twists",
+    hidden: false,
+  },
+  {
+    id: "ACH_DOUBLE_AGENT_HUNTER",
+    apiName: "STAT_DOUBLE_AGENT_HVT_ELIMINATED",
+    name: "No Defectors",
+    description: "Intercept and eliminate a fleeing Syndicate Double-Agent HVT carrying a Mythic Relic Blueprint.",
+    category: "High-Stakes Twists",
+    hidden: false,
+  },
+  {
+    id: "ACH_MYTHIC_CURATOR",
+    apiName: "STAT_MYTHIC_RELICS_COLLECTED",
+    name: "Curator of the Shatter",
+    description: "Secure 3 Mythic Boss & Anomaly Relics inside your Command Hangar trophy vault.",
+    category: "Progression",
+    hidden: false,
+  },
+  {
+    id: "ACH_VANGUARD_PRIME_COMMAND",
+    apiName: "STAT_VIP_PRIME_ACTIVATED",
+    name: "Vanguard Prime Sovereign",
+    description: "Activate Vanguard Prime VIP Command Status, unlocking 50% Blackbox Insurance and Custom Anomaly Lobby hosting.",
+    category: "Prestige & VIP",
+    hidden: false,
+  },
 ]);
+
+export const STEAM_CREDIT_PACK_CATALOG = Object.freeze({
+  pack_500: { packId: "pack_500", aegisCredits: 500, amountCentsUsd: 499, label: "500 Aegis Credits" },
+  pack_1000: { packId: "pack_1000", aegisCredits: 1000, amountCentsUsd: 999, label: "1,000 Aegis Credits" },
+  pack_1500: { packId: "pack_1500", aegisCredits: 1500, amountCentsUsd: 1499, label: "1,500 Aegis Credits (VIP Ready)" },
+  pack_2200: { packId: "pack_2200", aegisCredits: 2200, amountCentsUsd: 1999, label: "2,200 Aegis Credits" },
+  pack_3950: { packId: "pack_3950", aegisCredits: 3950, amountCentsUsd: 3499, label: "3,950 Aegis Credits" },
+  pack_5900: { packId: "pack_5900", aegisCredits: 5900, amountCentsUsd: 4999, label: "5,900 Aegis Credits" },
+});
 
 export class SteamworksBridge {
   constructor(options = {}) {
     this.dataDir = options.dataDir || path.join(__dirname, "data");
     this.achievementsFile = path.join(this.dataDir, "steam_achievements.json");
+    this.microTxnFile = path.join(this.dataDir, "steam_microtxns.json");
     this.vdfPath = options.vdfPath || path.join(__dirname, "steam_input_manifest.vdf");
+    this._hmacSecret =
+      options.hmacSecret ||
+      process.env.IRONBOUND_LEDGER_SECRET ||
+      "ironbound_protocol_zero_v2_authoritative_steam_hmac_key";
     this._ledger = null;
+    this._microTxns = null;
   }
 
   _ensureLedgerLoaded() {
@@ -264,8 +384,82 @@ export class SteamworksBridge {
     }
   }
 
+  _ensureMicroTxnsLoaded() {
+    if (this._microTxns) return;
+    try {
+      fs.mkdirSync(this.dataDir, { recursive: true });
+      if (fs.existsSync(this.microTxnFile)) {
+        this._microTxns = JSON.parse(fs.readFileSync(this.microTxnFile, "utf-8"));
+      } else {
+        this._microTxns = {};
+      }
+    } catch {
+      this._microTxns = {};
+    }
+  }
+
+  _persistMicroTxns() {
+    try {
+      fs.mkdirSync(this.dataDir, { recursive: true });
+      fs.writeFileSync(this.microTxnFile, JSON.stringify(this._microTxns, null, 2), "utf-8");
+    } catch {
+      // Safe fallback
+    }
+  }
+
+  _signPayload(payload) {
+    return crypto
+      .createHmac("sha256", this._hmacSecret)
+      .update(JSON.stringify(payload))
+      .digest("hex");
+  }
+
   /**
-   * Returns all 24 launch achievements annotated with unlock timestamps for the operator.
+   * Simulates & signs `ISteamMicroTxn/InitTxn/v3` + `FinalizeTxn/v2` atomic Steam Wallet checkout.
+   */
+  authorizeAndFinalizeMicroTxn({
+    operatorId = "default_operator",
+    steamId64 = "76561198000000001",
+    packId = "pack_1000",
+    currency = "USD",
+  } = {}) {
+    this._ensureMicroTxnsLoaded();
+    const pack = STEAM_CREDIT_PACK_CATALOG[packId];
+    if (!pack) {
+      return { ok: false, error: `Unknown ISteamMicroTxn packId: ${packId}` };
+    }
+
+    const orderId = `${Date.now()}${Math.floor(100 + Math.random() * 899)}`;
+    const transId = `720575940${Math.floor(100000000 + Math.random() * 899999999)}`;
+    const finalizedAt = new Date().toISOString();
+
+    const coreOrder = {
+      appId: STEAM_APP_CONFIG.appId,
+      orderId,
+      transId,
+      operatorId,
+      steamId64: String(steamId64),
+      packId: pack.packId,
+      aegisCreditsGranted: pack.aegisCredits,
+      amountCentsUsd: pack.amountCentsUsd,
+      currency,
+      status: "FINALIZED",
+      finalizedAt,
+    };
+    const signature = this._signPayload(coreOrder);
+    const record = { ...coreOrder, signature };
+
+    this._microTxns[orderId] = record;
+    this._persistMicroTxns();
+
+    return {
+      ok: true,
+      microTxn: record,
+    };
+  }
+
+  /**
+   * Returns all 36 launch & v2.0 achievements annotated with unlock timestamps for the operator.
    */
   getOperatorAchievements(operatorId = "default_operator") {
     this._ensureLedgerLoaded();
@@ -306,7 +500,7 @@ export class SteamworksBridge {
   }
 
   /**
-   * Evaluates a player profile snapshot and auto-unlocks any earned Steam achievements.
+   * Evaluates a player profile snapshot and auto-unlocks any earned Steam achievements (v1.0 + v2.0).
    */
   evaluateProfileAchievements(operatorId, profile) {
     if (!profile || typeof profile !== "object") return [];
@@ -318,15 +512,38 @@ export class SteamworksBridge {
 
     const history = Array.isArray(profile.matchHistory) ? profile.matchHistory : [];
     if (history.length > 0) tryUnlock("ACH_FIRST_DROP");
-    if (history.some((m) => m?.outcome === "EXTRACTED" && (m?.zpcExtracted ?? 0) >= 1)) {
+    if (history.some((m) => m?.outcome === "EXTRACTED" && (m?.zpcGranted ?? m?.zpcExtracted ?? 0) >= 1)) {
       tryUnlock("ACH_EXTRACTION_PRIME");
     }
     if (history.some((m) => m?.outcome === "RAID_CLEARED")) {
       tryUnlock("ACH_ZERO_CORE_CLEAR");
     }
-    if ((profile.rankedSR ?? 0) >= 1500) tryUnlock("ACH_PROTOCOL_GOLD");
+    if (history.some((m) => m?.outcome === "RAID_CLEARED" && (m?.omegaWagerWon || m?.mutatorActive))) {
+      tryUnlock("ACH_ARCHON_SLAYER");
+    }
+    if ((profile.omegaWagersWon ?? 0) >= 1 || history.some((m) => m?.omegaWagerWon)) {
+      tryUnlock("ACH_OMEGA_GAMBLER");
+    }
+    if ((profile.contrabandStolenExtractions ?? 0) >= 1) {
+      tryUnlock("ACH_CONTRABAND_KINGPIN");
+    }
+    if (Array.isArray(profile.stagesCleared) && profile.stagesCleared.length >= 12) {
+      tryUnlock("ACH_TWELVE_SECTORS_DOMINATED");
+    }
+    if (Array.isArray(profile.unlockedMythicRelics) && profile.unlockedMythicRelics.length >= 3) {
+      tryUnlock("ACH_MYTHIC_CURATOR");
+    }
+    if (profile.vipActive === true) {
+      tryUnlock("ACH_VANGUARD_PRIME_COMMAND");
+    }
+    if ((profile.rankedSR ?? 0) >= 2000) tryUnlock("ACH_PROTOCOL_GOLD");
     if ((profile.rankedSR ?? 0) >= 4000) tryUnlock("ACH_APEX_ARCHON");
-    if ((profile.regimentContribution ?? 0) > 0) tryUnlock("ACH_REGIMENT_MERIDIAN");
+    if (
+      (typeof profile.regimentContribution === "number" && profile.regimentContribution > 0) ||
+      (profile.regimentContribution?.totalPoints ?? 0) > 0
+    ) {
+      tryUnlock("ACH_REGIMENT_MERIDIAN");
+    }
     if (
       profile.unlockedHangarModules &&
       Object.values(profile.unlockedHangarModules).some((arr) => Array.isArray(arr) && arr.length > 0)
@@ -347,6 +564,7 @@ export class SteamworksBridge {
       phase = 1,
       roleId = "COMMANDER",
       activeFrame = null,
+      activeAnomaly = null,
       squadCount = 1,
       maxSquad = 4,
       lobbyId = "meridian-alpha",
@@ -364,13 +582,14 @@ export class SteamworksBridge {
 
     const modeLabel = mode === "RAID" ? "Co-op Siege Raid" : "Contested Drop";
     const rigSuffix = activeFrame ? ` | Piloting ${activeFrame}` : ` | Role: ${roleId}`;
+    const anomalySuffix = activeAnomaly ? ` | Anomaly: ${activeAnomaly}` : "";
     const phaseLabel = mode === "RAID" ? `Encounter ${phase}` : `Phase ${phase}`;
 
     return {
       steam_display: mode === "RAID" ? "#Status_InRaid" : "#Status_InMatch",
       steam_player_group: lobbyId,
       steam_player_group_size: String(squadCount),
-      statusText: `${modeLabel} — ${stageName} (${phaseLabel})${rigSuffix} [${squadCount}/${maxSquad} Squad]`,
+      statusText: `${modeLabel} — ${stageName} (${phaseLabel})${rigSuffix}${anomalySuffix} [${squadCount}/${maxSquad} Squad]`,
       connect: `+connect_lobby ${lobbyId}`,
     };
   }

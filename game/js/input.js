@@ -1,6 +1,7 @@
 /**
- * IRONBOUND: PROTOCOL ZERO
- * Tactical Input Manager (PC Keyboard/Mouse + Steam Deck Gamepad Polling)
+ * IRONBOUND: PROTOCOL ZERO (v2.0 Top-5 Global Tier Expansion)
+ * Tactical Input Manager (PC Keyboard/Mouse + Full Twin-Stick Steam Deck Gamepad Polling,
+ * 0.18s Flick-Release Radial Wheel Vector Solver, Contraband Swap [G], Omega Wager [B] & Sub-Gadget Cycle [C]/[Alt+E])
  * Safe headless no-op when `typeof window === 'undefined'` (Node.js >= 20 ESM tests)
  */
 
@@ -91,6 +92,19 @@ export class InputManager {
       justRightClicked: false
     };
 
+    // v2.0 Twin-Stick Gamepad & Flick-Release Radial Wheel state
+    this.gamepad = {
+      connected: false,
+      aimX: 0,
+      aimY: 0,
+      aimAngle: null,
+      aimActive: false,
+      rtDown: false,
+      ltDown: false
+    };
+
+    this._radialAnchor = { active: false, startX: 0, startY: 0, lastSector: -1, justReleasedSector: -1 };
+    this._mockGamepad = null;
     this._justPressed = new Set();
     this._manualFrameLifecycle = false;
     this._camera = { x: 0, y: 0, zoom: 1 };
@@ -139,21 +153,33 @@ export class InputManager {
       const code = e.code || e.key;
       if (!code) return;
 
-      // Prevent Tab / Alt from stealing browser focus during radial stratagem wheel hold
       if (code === 'Tab' || code === 'AltLeft' || code === 'AltRight' || code === 'Space') {
         if (typeof e.preventDefault === 'function') e.preventDefault();
       }
 
+      const wasWheelHeld = this.stratagemWheelHeld;
       if (!this.keys[code] && !e.repeat) {
-        this._justPressed.add(code);
+        if ((code === 'KeyE') && (e.altKey || this.isDown('Alt'))) {
+          this._justPressed.add('Alt+KeyE');
+        } else {
+          this._justPressed.add(code);
+        }
       }
       this.keys[code] = true;
+
+      if (!wasWheelHeld && this.stratagemWheelHeld) {
+        this._beginRadialHold();
+      }
     };
 
     const onKeyUp = (e) => {
       const code = e.code || e.key;
       if (!code) return;
+      const wasWheelHeld = this.stratagemWheelHeld;
       delete this.keys[code];
+      if (wasWheelHeld && !this.stratagemWheelHeld) {
+        this._endRadialHold();
+      }
     };
 
     const updatePointerPosition = (e) => {
@@ -167,6 +193,7 @@ export class InputManager {
         this.mouse.x = Number(e.clientX) || 0;
         this.mouse.y = Number(e.clientY) || 0;
       }
+      this.gamepad.aimActive = false;
       this._recomputeWorldMouse();
     };
 
@@ -261,11 +288,11 @@ export class InputManager {
     this.mouse.justClicked = false;
     this.mouse.justRightClicked = false;
     this.mouse.wheelDelta = 0;
+    this.gamepad.rtDown = false;
+    this.gamepad.ltDown = false;
+    this._radialAnchor.active = false;
   }
 
-  /**
-   * Checks whether `code` is currently held down.
-   */
   isDown(code) {
     const aliases = normalizeCodeAliases(code);
     for (let i = 0; i < aliases.length; i++) {
@@ -274,10 +301,6 @@ export class InputManager {
     return false;
   }
 
-  /**
-   * Returns true on the single tick a key was freshly pressed.
-   * Works both when `endFrame()`/`clearFrame()` is called per tick and when queried standalone.
-   */
   justPressed(code) {
     const aliases = normalizeCodeAliases(code);
     for (let i = 0; i < aliases.length; i++) {
@@ -292,13 +315,11 @@ export class InputManager {
     return false;
   }
 
-  /**
-   * Updates camera transform to project screen `mouse.x, mouse.y` into `mouse.worldX, mouse.worldY`.
-   */
   updateWorldMouse(cameraX = 0, cameraY = 0, zoom = 1) {
     this._camera.x = Number(cameraX) || 0;
     this._camera.y = Number(cameraY) || 0;
     this._camera.zoom = Number(zoom) > 0 ? Number(zoom) : 1;
+    this._syncGamepadRightStickAndTriggers();
     this._recomputeWorldMouse();
     return this.mouse;
   }
@@ -311,6 +332,74 @@ export class InputManager {
     const z = this._camera.zoom || 1;
     this.mouse.worldX = this._camera.x + this.mouse.x / z;
     this.mouse.worldY = this._camera.y + this.mouse.y / z;
+  }
+
+  /**
+   * Polls Right-Stick Twin-Stick Aiming (`axes[2..3]`) + `RT` Trigger Firing (`buttons[7]`).
+   * Projects aim cursor around `originScreenX, originScreenY` (defaults to canvas center)
+   * and syncs `gamepad.rtDown` / `isFiringHeld()`.
+   */
+  pollGamepadAimAndFire(originScreenX = null, originScreenY = null, aimRadiusPx = 210) {
+    const gp = this._pollGamepad();
+    if (!gp) {
+      this.gamepad.connected = false;
+      this.gamepad.rtDown = false;
+      this.gamepad.ltDown = false;
+      return this.gamepad;
+    }
+
+    this.gamepad.connected = true;
+    const rx = Number(gp.axes?.[2]) || 0;
+    const ry = Number(gp.axes?.[3]) || 0;
+    const rMag = Math.hypot(rx, ry);
+
+    if (rMag > 0.18) {
+      this.gamepad.aimX = rx;
+      this.gamepad.aimY = ry;
+      this.gamepad.aimAngle = Math.atan2(ry, rx);
+      this.gamepad.aimActive = true;
+
+      const cx =
+        originScreenX !== null
+          ? originScreenX
+          : (this._canvas?.width || 1280) * 0.5;
+      const cy =
+        originScreenY !== null
+          ? originScreenY
+          : (this._canvas?.height || 720) * 0.5;
+      const clampedMag = Math.min(1, rMag);
+      this.mouse.x = cx + (rx / rMag) * aimRadiusPx * clampedMag;
+      this.mouse.y = cy + (ry / rMag) * aimRadiusPx * clampedMag;
+      this._recomputeWorldMouse();
+    } else {
+      this.gamepad.aimX = 0;
+      this.gamepad.aimY = 0;
+    }
+
+    const rtBtn = gp.buttons?.[7];
+    const ltBtn = gp.buttons?.[6];
+    const rtPressed = Boolean(rtBtn?.pressed || (Number(rtBtn?.value) || 0) > 0.35);
+    const ltPressed = Boolean(ltBtn?.pressed || (Number(ltBtn?.value) || 0) > 0.35);
+
+    this.gamepad.rtDown = rtPressed;
+    this.gamepad.ltDown = ltPressed;
+    return this.gamepad;
+  }
+
+  _syncGamepadRightStickAndTriggers() {
+    this.pollGamepadAimAndFire();
+  }
+
+  /**
+   * True when either Left Mouse Button or Gamepad `RT` (`buttons[7]`) is held.
+   */
+  get firingHeld() {
+    this._syncGamepadRightStickAndTriggers();
+    return Boolean(this.mouse.down || this.gamepad.rtDown);
+  }
+
+  isFiringHeld() {
+    return this.firingHeld;
   }
 
   /**
@@ -328,14 +417,16 @@ export class InputManager {
 
     let sprinting = this.isDown('ShiftLeft') || this.isDown('ShiftRight') || this.isDown('Shift');
 
-    // Steam Deck / XInput Gamepad left-stick & L3 sprint support
     const gp = this._pollGamepad();
-    if (gp && moveX === 0 && moveY === 0) {
-      const lx = gp.axes?.[0] || 0;
-      const ly = gp.axes?.[1] || 0;
-      if (Math.hypot(lx, ly) > 0.18) {
-        moveX = lx;
-        moveY = ly;
+    if (gp) {
+      this._syncGamepadRightStickAndTriggers();
+      if (moveX === 0 && moveY === 0) {
+        const lx = Number(gp.axes?.[0]) || 0;
+        const ly = Number(gp.axes?.[1]) || 0;
+        if (Math.hypot(lx, ly) > 0.18) {
+          moveX = lx;
+          moveY = ly;
+        }
       }
       if (gp.buttons?.[10]?.pressed) {
         sprinting = true;
@@ -360,6 +451,87 @@ export class InputManager {
     return this.stratagemWheelHeld;
   }
 
+  _beginRadialHold() {
+    this._radialAnchor.active = true;
+    this._radialAnchor.startX = this.mouse.x;
+    this._radialAnchor.startY = this.mouse.y;
+    this._radialAnchor.lastSector = -1;
+  }
+
+  _endRadialHold(sectorCount = 4) {
+    const flick = this.getRadialFlickSector(sectorCount);
+    this._radialAnchor.justReleasedSector = flick.sectorIndex;
+    this._radialAnchor.active = false;
+  }
+
+  /**
+   * Computes the 0.18s Flick-Release Radial Wheel vector angle & sector index (`0 .. sectorCount-1`, or `-1` in deadzone).
+   * Sector 0 = Right/East (`0 rad`), proceeding clockwise (or 4-quadrant Up/Right/Down/Left if `quadrantOffset` used).
+   */
+  getRadialFlickSector(sectorCount = 4, centerX = null, centerY = null, deadzonePx = 22) {
+    const count = Math.max(2, Number(sectorCount) || 4);
+
+    // Prefer right-stick deflection if gamepad right-stick is active
+    this._syncGamepadRightStickAndTriggers();
+    let dx = 0;
+    let dy = 0;
+    if (Math.hypot(this.gamepad.aimX, this.gamepad.aimY) > 0.28) {
+      dx = this.gamepad.aimX * 100;
+      dy = this.gamepad.aimY * 100;
+    } else {
+      const ox =
+        centerX !== null
+          ? Number(centerX)
+          : this._radialAnchor.active
+            ? this._radialAnchor.startX
+            : (this._canvas?.width || 1280) * 0.5;
+      const oy =
+        centerY !== null
+          ? Number(centerY)
+          : this._radialAnchor.active
+            ? this._radialAnchor.startY
+            : (this._canvas?.height || 720) * 0.5;
+      dx = this.mouse.x - ox;
+      dy = this.mouse.y - oy;
+    }
+
+    const distancePx = Math.hypot(dx, dy);
+    if (distancePx < deadzonePx) {
+      return {
+        active: this.stratagemWheelHeld,
+        sectorIndex: -1,
+        angleRad: 0,
+        angleDeg: 0,
+        distancePx
+      };
+    }
+
+    // Angle normalized so Sector 0 is Top (-PI/2), proceeding clockwise (0=Top, 1=Right, 2=Bottom, 3=Left for 4 sectors)
+    const angleRad = Math.atan2(dy, dx);
+    const sliceRad = (Math.PI * 2) / count;
+    const shifted = (angleRad + Math.PI * 0.5 + sliceRad * 0.5 + Math.PI * 4) % (Math.PI * 2);
+    const sectorIndex = Math.floor(shifted / sliceRad) % count;
+    const angleDeg = Number(((angleRad * 180) / Math.PI).toFixed(1));
+
+    this._radialAnchor.lastSector = sectorIndex;
+    return {
+      active: this.stratagemWheelHeld,
+      sectorIndex,
+      angleRad,
+      angleDeg,
+      distancePx
+    };
+  }
+
+  /**
+   * Consumes the flicked radial sector index (`0..sectorCount-1`) on the exact tick `[Tab]`/`[Alt]` was released (`-1` if none).
+   */
+  consumeRadialFlickRelease() {
+    const s = this._radialAnchor.justReleasedSector;
+    this._radialAnchor.justReleasedSector = -1;
+    return s;
+  }
+
   /** Push-to-Talk (`KeyT`) */
   get pushToTalkHeld() {
     return this.isDown('KeyT');
@@ -379,10 +551,25 @@ export class InputManager {
     return this.justPressed('KeyR');
   }
 
+  /** `[G]` Equip / Swap / Pick-Up Lootable Temporary Contraband Prototype Weapon */
+  isContrabandActionPressed() {
+    return this.justPressed('KeyG');
+  }
+
+  /** `[B]` Trigger Phase 3 Double-or-Nothing Protocol Omega Extraction Wager */
+  isOmegaWagerPressed() {
+    return this.justPressed('KeyB');
+  }
+
+  /** `[C]` or `[Alt+E]` Cycle Engineer / Commander Sub-Gadget */
+  isCycleSubGadgetPressed() {
+    return this.justPressed('KeyC') || this.justPressed('Alt+KeyE');
+  }
+
   /** Role Abilities: Tactical (`KeyQ`), Signature (`KeyE`), Ultimate (`KeyF` or `KeyX`) */
   pollAbilitySlot() {
     if (this.justPressed('KeyQ')) return 'q';
-    if (this.justPressed('KeyE')) return 'e';
+    if (!this.isDown('Alt') && this.justPressed('KeyE')) return 'e';
     if (this.justPressed('KeyF') || this.justPressed('KeyX')) return 'ultimate';
     return null;
   }
@@ -397,15 +584,13 @@ export class InputManager {
     return null;
   }
 
-  /**
-   * Clears per-frame edge-triggered states when called at the end of a game loop tick.
-   */
   endFrame() {
     this._manualFrameLifecycle = true;
     this._justPressed.clear();
     this.mouse.justClicked = false;
     this.mouse.justRightClicked = false;
     this.mouse.wheelDelta = 0;
+    this._radialAnchor.justReleasedSector = -1;
   }
 
   clearFrame() {
@@ -416,14 +601,26 @@ export class InputManager {
    * Programmatic input helpers for automated Node.js / headless verification tests.
    */
   simulateKeyDown(code) {
+    const wasWheel = this.stratagemWheelHeld;
     if (!this.keys[code]) {
-      this._justPressed.add(code);
+      if (code === 'KeyE' && this.isDown('Alt')) {
+        this._justPressed.add('Alt+KeyE');
+      } else {
+        this._justPressed.add(code);
+      }
     }
     this.keys[code] = true;
+    if (!wasWheel && this.stratagemWheelHeld) {
+      this._beginRadialHold();
+    }
   }
 
   simulateKeyUp(code) {
+    const wasWheel = this.stratagemWheelHeld;
     delete this.keys[code];
+    if (wasWheel && !this.stratagemWheelHeld) {
+      this._endRadialHold();
+    }
   }
 
   setMouseState(partial = {}) {
@@ -433,7 +630,15 @@ export class InputManager {
     }
   }
 
+  setMockGamepad(gamepadState = null) {
+    this._mockGamepad = gamepadState;
+    this._syncGamepadRightStickAndTriggers();
+  }
+
   _pollGamepad() {
+    if (this._mockGamepad && this._mockGamepad.connected !== false) {
+      return this._mockGamepad;
+    }
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
       return null;
     }

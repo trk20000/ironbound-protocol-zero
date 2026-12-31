@@ -1,9 +1,11 @@
 /**
- * IRONBOUND: PROTOCOL ZERO — Progression, Zero-Sum Ballistics Bench, Hangar Engineering & Ranked Ladder
- * Implements d:\Game\docs\03_Progression_Monetization_and_Steam_Launch.md
+ * IRONBOUND: PROTOCOL ZERO (v2.0 Top-5 Global Tier)
+ * Progression, Authentic ~1.08M XP Curve, Zero-Sum Ballistics Bench, Hangar Engineering,
+ * Mythic Boss/Anomaly Relics, Daily Tactical Contracts, Volatile Contraband Weapon Locker & Ranked Ladder.
  * Runs cleanly in both Browser ES Modules (localStorage) and Node.js >=20 ESM tests (in-memory fallback).
  */
 
+import * as CONSTANTS from './constants.js';
 import { GAME_CONFIG, ROLES, FRAMES, WEAPONS } from './constants.js';
 
 const STORAGE_KEY_DEFAULT = 'ironbound_protocol_zero_profile_v1';
@@ -41,6 +43,91 @@ function resolveStorageAdapter(customStorage = null) {
     // Fallback cleanly in Node.js or restricted browser contexts
   }
   return memoryStorageAdapter;
+}
+
+/**
+ * Fallback canonical specs for the 6 Temporary / Volatile Burn-In Prototype Weapons
+ * Dynamically prefers CONSTANTS.TEMP_WEAPONS when loaded from constants.js.
+ */
+const FALLBACK_TEMP_WEAPONS = Object.freeze({
+  XR99_SINGULARITY: Object.freeze({
+    id: 'XR99_SINGULARITY',
+    name: 'XR-99 "Singularity" Vortex Cannon',
+    isTemporary: true,
+    durabilityShots: 14,
+    burnInSeconds: 90,
+    dropOnDeathLootable: true,
+    specialBehavior: 'vortex_pull'
+  }),
+  M404_HELLBORE: Object.freeze({
+    id: 'M404_HELLBORE',
+    name: 'M-404 "Hellbore" Thermite Plasma Lance',
+    isTemporary: true,
+    durabilityShots: 45,
+    burnInSeconds: 90,
+    dropOnDeathLootable: true,
+    specialBehavior: 'thermite_pierce_pool'
+  }),
+  ARC7_TEMPEST: Object.freeze({
+    id: 'ARC7_TEMPEST',
+    name: 'ARC-7 "Chain-Tempest" Tesla Caster',
+    isTemporary: true,
+    durabilityShots: 32,
+    burnInSeconds: 90,
+    dropOnDeathLootable: true,
+    specialBehavior: 'chain_lightning_arc'
+  }),
+  V12_WIDOWMAKER: Object.freeze({
+    id: 'V12_WIDOWMAKER',
+    name: 'V-12 "Widowmaker" Smart-Lock Micro-Missile Pod',
+    isTemporary: true,
+    durabilityShots: 24,
+    burnInSeconds: 90,
+    dropOnDeathLootable: true,
+    specialBehavior: 'homing_missile'
+  }),
+  KV0_CHRONOSHEAR: Object.freeze({
+    id: 'KV0_CHRONOSHEAR',
+    name: 'KV-0 "Chrono-Shear" Stasis Railgun',
+    isTemporary: true,
+    durabilityShots: 10,
+    burnInSeconds: 90,
+    dropOnDeathLootable: true,
+    specialBehavior: 'stasis_rail_shatter'
+  }),
+  OMEGA1_GODHAMMER: Object.freeze({
+    id: 'OMEGA1_GODHAMMER',
+    name: 'OMEGA-1 "Godhammer" Orbital Beacon Rifle',
+    isTemporary: true,
+    durabilityShots: 8,
+    burnInSeconds: 75,
+    dropOnDeathLootable: true,
+    specialBehavior: 'micro_orbital_lance'
+  })
+});
+
+export function getTempWeaponsCatalog() {
+  const src = CONSTANTS.TEMP_WEAPONS;
+  if (Array.isArray(src) && src.length > 0) {
+    return src;
+  }
+  if (src && typeof src === 'object' && Object.keys(src).length > 0) {
+    return Object.values(src);
+  }
+  return Object.values(FALLBACK_TEMP_WEAPONS);
+}
+
+function resolveTempWeaponSpec(weaponId) {
+  const list = getTempWeaponsCatalog();
+  if (!weaponId || String(weaponId).toUpperCase() === 'RANDOM') {
+    return list[0];
+  }
+  const upper = String(weaponId).toUpperCase();
+  return (
+    list.find((w) => String(w.id).toUpperCase() === upper || String(w.name).toUpperCase() === upper) ||
+    FALLBACK_TEMP_WEAPONS[upper] ||
+    null
+  );
 }
 
 /**
@@ -150,7 +237,6 @@ export const RANK_TIERS = Object.freeze([
 /**
  * Zero-Sum Ballistic Weapon Attachments Bench
  * Strictly 0% P2W raw DPS inflation: base damage, RPM, and AP tier remain 1.0x invariant.
- * Every tactical envelope buff is paired with an authentic handling, heat, magazine, or reload trade-off.
  */
 export const ATTACHMENT_BENCH = Object.freeze([
   // BARREL / MUZZLE SLOT
@@ -303,7 +389,7 @@ export const ATTACHMENT_BENCH = Object.freeze([
     })
   }),
 
-  // MAGAZINE / RECEIVER SLOT (matches WEAPONS[*].attachments 'magazine' slot in constants.js)
+  // MAGAZINE / RECEIVER SLOT
   Object.freeze({
     id: 'att_tungsten_sabot',
     name: 'Tungsten Sabot Receiver Mag',
@@ -481,7 +567,6 @@ export function getBattleScarPatinaForStreak(streak = 0) {
  * Modular Vanguard Frame Hangar Engineering Bays for all 4 Signature Machines:
  * BULWARK (VF-01), STRIDER (VF-04), ANVIL (MCV-9), GOLIATH (Mk.IV & HIVE-12).
  * Crafted EXCLUSIVELY from earned Salvage Scrap (costScrap) & extracted Zero-Point Cores (costZPC).
- * Never purchasable with Aegis Credits / real money!
  */
 export const HANGAR_MODULES = Object.freeze({
   BULWARK: Object.freeze([
@@ -571,7 +656,7 @@ export const HANGAR_MODULES = Object.freeze({
       purchasableWithRealMoney: false,
       upside: '+28% jump-jet dash impulse & lateral air-strafe control',
       downside: '+22% jump thruster thermal buildup',
-      modifiers: Object.freeze({ dashDistanceMultiplier: 1.28, dashHeatMultiplier: 1.22, rawDpsMultiplier: 1.0 })
+      modifiers: Object.freeze({ dashDistanceMultiplier: 1.28, dashCooldownMultiplier: 0.82, dashHeatMultiplier: 1.22, rawDpsMultiplier: 1.0 })
     }),
     Object.freeze({
       id: 'mod_strider_nightjar_uplink',
@@ -726,37 +811,245 @@ export const HANGAR_MODULES = Object.freeze({
 });
 
 /**
- * 18 Contested Sectors of the Meridian Orbital Ring War Map (GDD Section 1.3)
+ * 12 Exclusive Mythic Boss & Anomaly Relics across Acts I–III (v2.0 Special Rewards)
+ */
+export const MYTHIC_RELICS = Object.freeze([
+  Object.freeze({
+    id: 'relic_tartarus_crucible_heart',
+    name: 'Crucible Heart of Hephaestus-09',
+    act: 1,
+    stageId: 'tartarus',
+    source: 'Defeat Hephaestus-09 Furnace Titan in Sector 01: Foundry Tartarus',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Crucible Breaker',
+    trophyDesc: 'Molten Zero-Point regulator mounted in Hangar Trophy Alcove 01.'
+  }),
+  Object.freeze({
+    id: 'relic_cosmodrome_valkyrie_blackbox',
+    name: 'Vitrified Valkyrie Flight Blackbox',
+    act: 1,
+    stageId: 'cosmodrome',
+    source: 'Down the Swarm Valkyrie Carrier in Sector 02: Glassed Cosmodrome',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Sky-Shatter Ace',
+    trophyDesc: 'Silica-fused airborne carrier core emitting dry-lightning sparks.'
+  }),
+  Object.freeze({
+    id: 'relic_helios_wendigo_fang',
+    name: 'Sub-Zero Wendigo Cryo-Fang',
+    act: 1,
+    stageId: 'helios',
+    source: 'Eliminate the Cloaked Wendigo Pack in Sector 03: Cryo-Vault Helios',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Frost-Stalker',
+    trophyDesc: 'Supercooled stealth blade locked inside a liquid-N2 containment cylinder.'
+  }),
+  Object.freeze({
+    id: 'relic_slums_syndicate_cipher',
+    name: 'Neon Black-Market Kingpin Cipher',
+    act: 1,
+    stageId: 'meridian_slums',
+    source: 'Intercept Double-Agent HVT or Boss in Sector 04: Neon Black-Market Slums',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Underworld Broker',
+    trophyDesc: 'Holographic contraband ledger projecting encrypted Kestrel smuggling routes.'
+  }),
+  Object.freeze({
+    id: 'relic_aegis_zero_train_gyro',
+    name: 'Mag-Lev Zero-Train Quantum Gyro',
+    act: 2,
+    stageId: 'aegis',
+    source: 'Disable the Armored Mag-Lev Zero-Train in Sector 05: Orbital Tether Aegis',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Tether Warden',
+    trophyDesc: 'Frictionless 0.35g levitating gyroscope ring.'
+  }),
+  Object.freeze({
+    id: 'relic_citadel_sovereign_talon',
+    name: 'Kestrel Sky-Citadel Sovereign Talon',
+    act: 2,
+    stageId: 'kestrel_citadel',
+    source: 'Conquer Kestrel High Command in Sector 06: Kestrel Sky-Citadel',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Citadel Usurper',
+    trophyDesc: ' ceremonial titanium war-crest stripped from Kestrel flagship command.'
+  }),
+  Object.freeze({
+    id: 'relic_shipyard_dreadnought_key',
+    name: 'Void Dreadnought Ignition Key',
+    act: 2,
+    stageId: 'shipyard_void',
+    source: 'Salvage Derelict Apex Core in Sector 07: Zero-G Dreadnought Graveyard',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Void Salvager',
+    trophyDesc: 'Pre-Shatter orbital battleship master firing key.'
+  }),
+  Object.freeze({
+    id: 'relic_abyss_mantle_singularity',
+    name: 'Geothermal Magma Mantle Conduit',
+    act: 2,
+    stageId: 'reactor_abyss',
+    source: 'Survive Caldera Meltdown Boss in Sector 08: Geothermal Magma Core',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Abyssal Ironwright',
+    trophyDesc: 'Radiant tungsten containment coil pulsing with planetary core heat.'
+  }),
+  Object.freeze({
+    id: 'relic_catacombs_cortex_lattice',
+    name: 'Sub-Glacial AI Cortex Lattice',
+    act: 3,
+    stageId: 'cryo_catacombs',
+    source: 'Purge Rogue Neural Node in Sector 09: Sub-Glacial AI Catacombs',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Cortex Exorcist',
+    trophyDesc: 'Crystalline quantum neural matrix preserved at -210°C.'
+  }),
+  Object.freeze({
+    id: 'relic_spire_elevator_capstone',
+    name: 'Orbital Spire Monolith Capstone',
+    act: 3,
+    stageId: 'monolith_spire',
+    source: 'Ascend & Clear Sector 10: Orbital Elevator Spire',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Spire Ascendant',
+    trophyDesc: 'Carbon-nanotube orbital anchor fragment engraved with First Drop coordinates.'
+  }),
+  Object.freeze({
+    id: 'relic_treasury_omega_seal',
+    name: 'Protocol Omega High-Stakes Seal',
+    act: 3,
+    stageId: 'syndicate_vault',
+    source: 'Win a Phase 3 Double-or-Nothing Omega Wager or Raid Sector 11: Syndicate Treasury',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Omega High-Roller',
+    trophyDesc: 'Solid iridium-gold wager medallion awarded only to 2.5x Omega survivors.'
+  }),
+  Object.freeze({
+    id: 'relic_zerocore_archon_crown',
+    name: 'Singularity Crown of ARCHON-ZERO',
+    act: 3,
+    stageId: 'zerocore',
+    source: 'Defeat 3-Phase ARCHON-ZERO & Complete the 120s Escape Run in Sector 12: The Zero Core',
+    rarity: 'MYTHIC',
+    shardCost: 3,
+    prestigeTitle: 'Archon Bane',
+    trophyDesc: 'Floating crown horn of the Swarm Sovereign warping ambient light in the Hangar.'
+  })
+]);
+
+/**
+ * 6 Rotating High-Skill Procedural Daily Tactical Contracts (v2.0)
+ */
+export const DAILY_TACTICAL_CONTRACTS = Object.freeze([
+  Object.freeze({
+    id: 'contract_coolant_virtuoso',
+    name: 'Thermal Virtuoso',
+    description: 'Execute 3 Active Coolant Purges (90–99% precision heat vent) in a single match.',
+    metric: 'coolantPurges',
+    target: 3,
+    singleMatch: true,
+    rewards: Object.freeze({ warMedals: 20, contrabandTokens: 1, relicShards: 1, xp: 1800 })
+  }),
+  Object.freeze({
+    id: 'contract_contraband_heist',
+    name: 'Contraband Heist',
+    description: 'Steal a dropped Temporary Prototype Weapon from a slain enemy or extract holding Contraband.',
+    metric: 'contrabandAcquired',
+    target: 1,
+    singleMatch: false,
+    rewards: Object.freeze({ warMedals: 25, contrabandTokens: 1, relicShards: 1, xp: 2200 })
+  }),
+  Object.freeze({
+    id: 'contract_omega_gambler',
+    name: 'Protocol Omega High-Roller',
+    description: 'Survive and win a Phase 3 Double-or-Nothing Protocol Omega Extraction Wager (2.5x haul).',
+    metric: 'omegaWagerWon',
+    target: 1,
+    singleMatch: false,
+    rewards: Object.freeze({ warMedals: 35, contrabandTokens: 2, relicShards: 2, xp: 3200 })
+  }),
+  Object.freeze({
+    id: 'contract_rodeo_corsair',
+    name: 'Rodeo Hatch Corsair',
+    description: 'Execute an Infantry Enemy-Mech Rodeo Hatch Breach or destroy a hostile Vanguard Frame.',
+    metric: 'mechBreachesOrKills',
+    target: 1,
+    singleMatch: false,
+    rewards: Object.freeze({ warMedals: 22, contrabandTokens: 1, relicShards: 1, xp: 2000 })
+  }),
+  Object.freeze({
+    id: 'contract_synergy_architect',
+    name: 'Cross-Role Architect',
+    description: 'Trigger 2 Cross-Role Tactical Combos (Painted Sky, Shock & Shatter, Hot-Swap Pitstop).',
+    metric: 'combosTriggered',
+    target: 2,
+    singleMatch: false,
+    rewards: Object.freeze({ warMedals: 18, contrabandTokens: 1, relicShards: 1, xp: 1700 })
+  }),
+  Object.freeze({
+    id: 'contract_apex_harvester',
+    name: 'Apex Core Harvester',
+    description: 'Extract 3 Zero-Point Cores or eliminate a Sector Apex Boss across Act I–III deployments.',
+    metric: 'zpcOrBossScore',
+    target: 3,
+    singleMatch: false,
+    rewards: Object.freeze({ warMedals: 30, contrabandTokens: 1, relicShards: 2, xp: 2600 })
+  })
+]);
+
+/**
+ * 18 Contested Sectors of the Meridian Orbital Ring War Map mapped across all 12 playable stages
  */
 export const MERIDIAN_RING_SECTORS = Object.freeze([
   Object.freeze({ id: 1, code: 'SEC-01', stageKey: 'tartarus', name: 'Foundry Tartarus Prime', initialProgress: 64 }),
   Object.freeze({ id: 2, code: 'SEC-02', stageKey: 'tartarus', name: 'Slag Conduit Delta', initialProgress: 52 }),
-  Object.freeze({ id: 3, code: 'SEC-03', stageKey: 'tartarus', name: 'Hephaestus Smelter Array', initialProgress: 41 }),
-  Object.freeze({ id: 4, code: 'SEC-04', stageKey: 'cosmodrome', name: 'Glassed Cosmodrome Gantry', initialProgress: 58 }),
-  Object.freeze({ id: 5, code: 'SEC-05', stageKey: 'cosmodrome', name: 'Silica Storm Trench', initialProgress: 37 }),
-  Object.freeze({ id: 6, code: 'SEC-06', stageKey: 'cosmodrome', name: 'Orbital Boost Silo 09', initialProgress: 49 }),
-  Object.freeze({ id: 7, code: 'SEC-07', stageKey: 'helios', name: 'Cryo-Vault Helios Core', initialProgress: 61 }),
-  Object.freeze({ id: 8, code: 'SEC-08', stageKey: 'helios', name: 'Liquid-N2 Coolant Basin', initialProgress: 45 }),
-  Object.freeze({ id: 9, code: 'SEC-09', stageKey: 'helios', name: 'Sub-Zero Telemetry Spire', initialProgress: 33 }),
-  Object.freeze({ id: 10, code: 'SEC-10', stageKey: 'aegis', name: 'Orbital Tether Aegis Hub', initialProgress: 70 }),
-  Object.freeze({ id: 11, code: 'SEC-11', stageKey: 'aegis', name: 'Mag-Lev Zero-Train Spine', initialProgress: 54 }),
-  Object.freeze({ id: 12, code: 'SEC-12', stageKey: 'aegis', name: 'Kessler Airlock Bastion', initialProgress: 39 }),
-  Object.freeze({ id: 13, code: 'SEC-13', stageKey: 'cosmodrome', name: 'Shipyard Vespera Approach', initialProgress: 28 }),
-  Object.freeze({ id: 14, code: 'SEC-14', stageKey: 'aegis', name: 'Solar Collector Icarus', initialProgress: 31 }),
-  Object.freeze({ id: 15, code: 'SEC-15', stageKey: 'tartarus', name: 'Cinder Lock Bulkhead', initialProgress: 46 }),
-  Object.freeze({ id: 16, code: 'SEC-16', stageKey: 'helios', name: 'Wendigo Glacier Rift', initialProgress: 24 }),
+  Object.freeze({ id: 3, code: 'SEC-03', stageKey: 'cosmodrome', name: 'Glassed Cosmodrome Gantry', initialProgress: 58 }),
+  Object.freeze({ id: 4, code: 'SEC-04', stageKey: 'cosmodrome', name: 'Silica Storm Trench', initialProgress: 41 }),
+  Object.freeze({ id: 5, code: 'SEC-05', stageKey: 'helios', name: 'Cryo-Vault Helios Core', initialProgress: 61 }),
+  Object.freeze({ id: 6, code: 'SEC-06', stageKey: 'helios', name: 'Liquid-N2 Coolant Basin', initialProgress: 45 }),
+  Object.freeze({ id: 7, code: 'SEC-07', stageKey: 'meridian_slums', name: 'Neon Black-Market District', initialProgress: 38 }),
+  Object.freeze({ id: 8, code: 'SEC-08', stageKey: 'meridian_slums', name: 'Smuggler Transit Undercroft', initialProgress: 33 }),
+  Object.freeze({ id: 9, code: 'SEC-09', stageKey: 'aegis', name: 'Orbital Tether Aegis Hub', initialProgress: 70 }),
+  Object.freeze({ id: 10, code: 'SEC-10', stageKey: 'aegis', name: 'Mag-Lev Zero-Train Spine', initialProgress: 54 }),
+  Object.freeze({ id: 11, code: 'SEC-11', stageKey: 'kestrel_citadel', name: 'Kestrel Sky-Citadel Bastion', initialProgress: 36 }),
+  Object.freeze({ id: 12, code: 'SEC-12', stageKey: 'shipyard_void', name: 'Zero-G Dreadnought Graveyard', initialProgress: 29 }),
+  Object.freeze({ id: 13, code: 'SEC-13', stageKey: 'reactor_abyss', name: 'Geothermal Magma Caldera', initialProgress: 31 }),
+  Object.freeze({ id: 14, code: 'SEC-14', stageKey: 'cryo_catacombs', name: 'Sub-Glacial AI Catacombs', initialProgress: 26 }),
+  Object.freeze({ id: 15, code: 'SEC-15', stageKey: 'monolith_spire', name: 'Orbital Elevator Spire Lower', initialProgress: 24 }),
+  Object.freeze({ id: 16, code: 'SEC-16', stageKey: 'syndicate_vault', name: 'Syndicate High-Table Treasury', initialProgress: 21 }),
   Object.freeze({ id: 17, code: 'SEC-17', stageKey: 'zerocore', name: 'Archon Outer Spindle', initialProgress: 19 }),
   Object.freeze({ id: 18, code: 'SEC-18', stageKey: 'zerocore', name: 'The Zero Core Citadel', initialProgress: 12 })
 ]);
 
 /**
- * Quadratic Account XP Curve (Ranks 1..100 + Prestige I..X)
- * GDD Formula: XP_Required(L) = 1500 + 350*(L - 1) + 12*(L - 1)^2
+ * Calibrated Quadratic Account XP Curve (Ranks 1..100 + Prestige I..X)
+ * Calibrated so Rank 1 -> 100 totals ~1,080,296 XP (~1.08M cumulative XP / ~105 hours authentic GDD curve):
+ * Step(L) = Math.round(1500 + 110*(L - 1) + 1.25*(L - 1)^2)
  */
 export function getXpRequiredForRankStep(level) {
   const clamped = Math.max(1, Math.min(100, Math.floor(level)));
   const n = clamped - 1;
-  return 1500 + 350 * n + 12 * n * n;
+  return Math.round(1500 + 110 * n + 1.25 * n * n);
+}
+
+export function getCumulativeXpForRank(targetRank = 100) {
+  const clamped = Math.max(1, Math.min(100, Math.floor(targetRank)));
+  let total = 0;
+  for (let lvl = 1; lvl < clamped; lvl++) {
+    total += getXpRequiredForRankStep(lvl);
+  }
+  return total;
 }
 
 export function computeRankStateFromXp(totalXp = 0) {
@@ -815,6 +1108,20 @@ function normalizeSlotName(slot) {
   return s;
 }
 
+const COSMETIC_DISPLAY_NAME_TO_ID = Object.freeze({
+  'obsidian bastion': 'qm_obsidian_bastion',
+  'kestrel ghost': 'qm_kestrel_ghost',
+  'meridian gold': 'qm_meridian_gold',
+  'a.e.g.i.s. tactical': 'qm_aegis_tactical_hud',
+  'tartarus slag-breaker': 'qm_tartarus_slag_breaker',
+  'command overwatch': 'qm_command_overwatch_voice',
+  'tartarus slag-corps': 'sm_p3_bulwark_foundry',
+  'orbital grey': 'pi_p2_bulwark_primer',
+  'aegis centurion': 'pi_p8_bulwark_centurion',
+  'sovereign archon': 'vip_sovereign_archon_aura',
+  'a.e.g.i.s. prime': 'vip_aegis_prime_voice'
+});
+
 function createInitialBattleScars() {
   const base = {};
   for (const frameId of ['BULWARK', 'STRIDER', 'ANVIL', 'GOLIATH']) {
@@ -829,6 +1136,20 @@ function createInitialBattleScars() {
     };
   }
   return base;
+}
+
+function createInitialContractProgress() {
+  const map = {};
+  for (const c of DAILY_TACTICAL_CONTRACTS) {
+    map[c.id] = {
+      id: c.id,
+      progress: 0,
+      target: c.target,
+      completed: false,
+      completions: 0
+    };
+  }
+  return map;
 }
 
 function normalizeBattleScarsMap(rawScars) {
@@ -930,7 +1251,7 @@ export function createDefaultProfile(overrides = {}) {
       voicePack: 'default',
       title: 'Orbital Initiate'
     },
-    ownedCosmetics: [],
+    ownedCosmetics: ['default', 'Standard Issue'],
     unlockedWarbonds: ['wb_protocol_initiate'],
     claimedWarbondNodes: {
       wb_protocol_initiate: [],
@@ -938,6 +1259,17 @@ export function createDefaultProfile(overrides = {}) {
       wb_kestrel_uprising: [],
       wb_iron_eclipse: []
     },
+    // v2.0 VIP Pass, Temporary Contraband Locker, Mythic Relics & Contracts
+    vipActive: false,
+    vipActivatedAt: null,
+    customAnomalyUnlocked: false,
+    mutatorKeys: 0,
+    contrabandTokens: 1,
+    contrabandLocker: [],
+    equippedContrabandId: null,
+    unlockedRelics: [],
+    relicShards: 0,
+    contractProgress: createInitialContractProgress(),
     battleScars: createInitialBattleScars(),
     rankedSR: 0,
     regimentContribution: {
@@ -946,7 +1278,7 @@ export function createDefaultProfile(overrides = {}) {
       donatedScrap: 0,
       donatedCores: 0,
       totalPoints: 0,
-      activeDirective: 'Operation Cinder Lock: Extract Zero-Point Cores across the 18 Meridian Sectors',
+      activeDirective: 'Operation Cinder Lock: Dominate all 12 Sectors & 18 Meridian Ring Nodes',
       sectors: MERIDIAN_RING_SECTORS.map((sec) => ({
         id: sec.id,
         code: sec.code,
@@ -980,7 +1312,8 @@ export function createDefaultProfile(overrides = {}) {
 }
 
 /**
- * Player Save Profile, Zero-Sum Loadouts, Hangar Crafting & Post-Match Economy Manager
+ * Player Save Profile, Zero-Sum Loadouts, Hangar Crafting, Contraband Locker,
+ * Mythic Relics, Daily Tactical Contracts & Post-Match Economy Manager
  */
 export class ProfileManager {
   constructor(options = {}) {
@@ -1013,7 +1346,16 @@ export class ProfileManager {
             ...(parsed.equippedHangarModules || {})
           },
           equippedSkins: { ...base.equippedSkins, ...(parsed.equippedSkins || {}) },
+          ownedCosmetics: Array.isArray(parsed.ownedCosmetics)
+            ? [...new Set(['default', 'Standard Issue', ...parsed.ownedCosmetics])]
+            : base.ownedCosmetics,
           claimedWarbondNodes: normalizeClaimedWarbondNodes(parsed.claimedWarbondNodes, base.claimedWarbondNodes),
+          contrabandLocker: Array.isArray(parsed.contrabandLocker) ? parsed.contrabandLocker : [],
+          unlockedRelics: Array.isArray(parsed.unlockedRelics) ? parsed.unlockedRelics : [],
+          contractProgress: {
+            ...base.contractProgress,
+            ...(parsed.contractProgress || {})
+          },
           battleScars: normalizeBattleScarsMap(parsed.battleScars),
           regimentContribution: normalizeRegimentContribution(parsed.regimentContribution, base.regimentContribution),
           matchHistory: Array.isArray(parsed.matchHistory) ? parsed.matchHistory : [],
@@ -1045,6 +1387,324 @@ export class ProfileManager {
   reset(overrides = {}) {
     this.profile = createDefaultProfile(overrides);
     return this.save();
+  }
+
+  isVipActive() {
+    return Boolean(this.profile.vipActive);
+  }
+
+  ownsCosmetic(cosmeticId) {
+    if (!cosmeticId) return true;
+    const raw = String(cosmeticId).trim();
+    const lower = raw.toLowerCase();
+    if (lower === 'default' || lower === 'standard issue' || lower === 'none') {
+      return true;
+    }
+    const owned = Array.isArray(this.profile.ownedCosmetics) ? this.profile.ownedCosmetics : [];
+    if (owned.some((id) => String(id).toLowerCase() === lower)) {
+      return true;
+    }
+    const mappedId = COSMETIC_DISPLAY_NAME_TO_ID[lower];
+    if (mappedId && owned.some((id) => String(id).toLowerCase() === mappedId.toLowerCase())) {
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Requisition a 1-Sortie Temporary Contraband Prototype Weapon into contrabandLocker.
+   * Spends 1 earned Contraband Token (preferred) or 150 AC Black-Market Requisition.
+   */
+  requisitionContrabandWeapon(weaponId = 'RANDOM', options = {}) {
+    const spec = resolveTempWeaponSpec(weaponId);
+    if (!spec) {
+      return { ok: false, reason: 'UNKNOWN_CONTRABAND_WEAPON', weaponId };
+    }
+
+    const tokenCost = 1;
+    const acCost = 150;
+    let paymentUsed = null;
+
+    if (options.payWithAC !== true && (this.profile.contrabandTokens || 0) >= tokenCost) {
+      this.profile.contrabandTokens -= tokenCost;
+      paymentUsed = 'CONTRABAND_TOKEN';
+    } else if (this.profile.currencies.aegisCredits >= acCost) {
+      this.profile.currencies.aegisCredits -= acCost;
+      paymentUsed = 'AEGIS_CREDITS';
+    } else {
+      return {
+        ok: false,
+        reason: 'INSUFFICIENT_TOKENS_OR_AC',
+        requiredTokens: tokenCost,
+        requiredAC: acCost,
+        availableTokens: this.profile.contrabandTokens || 0,
+        availableAC: this.profile.currencies.aegisCredits
+      };
+    }
+
+    const instanceId = `cb_${spec.id.toLowerCase()}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const entry = {
+      instanceId,
+      weaponId: spec.id,
+      name: spec.name,
+      durabilityShots: Number(spec.durabilityShots || 14),
+      burnInSeconds: Number(spec.burnInSeconds || 90),
+      source: paymentUsed,
+      isTemporary: true,
+      dropOnDeathLootable: true,
+      acquiredAt: new Date().toISOString()
+    };
+
+    if (!Array.isArray(this.profile.contrabandLocker)) {
+      this.profile.contrabandLocker = [];
+    }
+    this.profile.contrabandLocker.push(entry);
+    if (!this.profile.equippedContrabandId) {
+      this.profile.equippedContrabandId = entry.instanceId;
+    }
+    this.save();
+
+    return {
+      ok: true,
+      entry,
+      paymentUsed,
+      remainingTokens: this.profile.contrabandTokens,
+      remainingAC: this.profile.currencies.aegisCredits
+    };
+  }
+
+  /**
+   * Select a 1-sortie Temporary Prototype Weapon from contrabandLocker for next deployment.
+   */
+  equipContrabandForSortie(instanceIdOrWeaponId) {
+    if (!instanceIdOrWeaponId || instanceIdOrWeaponId === 'none') {
+      this.profile.equippedContrabandId = null;
+      this.save();
+      return { ok: true, equippedContrabandId: null, entry: null };
+    }
+
+    const locker = Array.isArray(this.profile.contrabandLocker) ? this.profile.contrabandLocker : [];
+    const target = String(instanceIdOrWeaponId);
+    const entry = locker.find(
+      (item) => item.instanceId === target || String(item.weaponId).toUpperCase() === target.toUpperCase()
+    );
+    if (!entry) {
+      return { ok: false, reason: 'CONTRABAND_NOT_IN_LOCKER', requested: instanceIdOrWeaponId };
+    }
+
+    this.profile.equippedContrabandId = entry.instanceId;
+    this.save();
+    return { ok: true, equippedContrabandId: entry.instanceId, entry };
+  }
+
+  /**
+   * Consumes the equipped 1-sortie Temporary Contraband Weapon upon match deployment.
+   * Full-Loot Competitive Rule: If killed in-match, enemies can loot & steal it from the corpse crate!
+   */
+  consumeEquippedContrabandOnDeploy() {
+    const equippedId = this.profile.equippedContrabandId;
+    if (!equippedId || !Array.isArray(this.profile.contrabandLocker)) {
+      return null;
+    }
+    const idx = this.profile.contrabandLocker.findIndex((item) => item.instanceId === equippedId);
+    if (idx === -1) {
+      this.profile.equippedContrabandId = null;
+      this.save();
+      return null;
+    }
+    const [removed] = this.profile.contrabandLocker.splice(idx, 1);
+    this.profile.equippedContrabandId = null;
+    this.save();
+    return {
+      ...removed,
+      consumed: true
+    };
+  }
+
+  /**
+   * Banks a stolen, scavenged, or surviving Temporary Prototype Weapon back into contrabandLocker on extraction!
+   */
+  bankExtractedTempWeapon(weaponId, remainingShots = null) {
+    const spec = resolveTempWeaponSpec(weaponId);
+    if (!spec) {
+      return { ok: false, reason: 'UNKNOWN_TEMP_WEAPON', weaponId };
+    }
+    const shots = Math.max(1, Math.floor(Number(remainingShots ?? spec.durabilityShots) || spec.durabilityShots));
+    const entry = {
+      instanceId: `cb_loot_${spec.id.toLowerCase()}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      weaponId: spec.id,
+      name: spec.name,
+      durabilityShots: Math.min(spec.durabilityShots, shots),
+      burnInSeconds: Number(spec.burnInSeconds || 90),
+      source: 'EXTRACTED_CONTRABAND',
+      isTemporary: true,
+      dropOnDeathLootable: true,
+      acquiredAt: new Date().toISOString()
+    };
+    if (!Array.isArray(this.profile.contrabandLocker)) {
+      this.profile.contrabandLocker = [];
+    }
+    this.profile.contrabandLocker.push(entry);
+    this._unlockAchievement('ACH_CONTRABAND_KINGPIN');
+    this.save();
+    return { ok: true, entry, lockerSize: this.profile.contrabandLocker.length };
+  }
+
+  /**
+   * Unlocks one of the 12 Mythic Boss & Anomaly Relics (via Boss drop, Omega Wager, or spending 3 Relic Shards).
+   */
+  unlockMythicRelic(relicId, options = {}) {
+    if (!Array.isArray(this.profile.unlockedRelics)) {
+      this.profile.unlockedRelics = [];
+    }
+    let relic = MYTHIC_RELICS.find((r) => r.id === relicId || r.stageId === relicId);
+    if (!relic && (!relicId || relicId === 'NEXT')) {
+      relic = MYTHIC_RELICS.find((r) => !this.profile.unlockedRelics.includes(r.id)) || MYTHIC_RELICS[0];
+    }
+    if (!relic) {
+      return { ok: false, reason: 'UNKNOWN_MYTHIC_RELIC', relicId };
+    }
+
+    if (this.profile.unlockedRelics.includes(relic.id)) {
+      return {
+        ok: true,
+        alreadyUnlocked: true,
+        relicId: relic.id,
+        relic,
+        totalUnlocked: this.profile.unlockedRelics.length
+      };
+    }
+
+    if (options.spendShards === true) {
+      if ((this.profile.relicShards || 0) < relic.shardCost) {
+        return {
+          ok: false,
+          reason: 'INSUFFICIENT_RELIC_SHARDS',
+          requiredShards: relic.shardCost,
+          availableShards: this.profile.relicShards || 0
+        };
+      }
+      this.profile.relicShards -= relic.shardCost;
+    }
+
+    this.profile.unlockedRelics.push(relic.id);
+    if (relic.prestigeTitle && !this.profile.ownedCosmetics.includes(relic.prestigeTitle)) {
+      this.profile.ownedCosmetics.push(relic.prestigeTitle);
+    }
+    this._unlockAchievement('ACH_MYTHIC_RELIC_HUNTER');
+    if (this.profile.unlockedRelics.length >= 12) {
+      this._unlockAchievement('ACH_ALL_12_SECTORS_DOMINATED');
+    }
+    this.save();
+
+    return {
+      ok: true,
+      alreadyUnlocked: false,
+      relicId: relic.id,
+      relic,
+      remainingShards: this.profile.relicShards,
+      totalUnlocked: this.profile.unlockedRelics.length
+    };
+  }
+
+  /**
+   * Evaluates all 6 rotating Daily Tactical Contracts against match telemetry and grants bonus rewards.
+   */
+  evaluateContracts(matchStats = {}) {
+    if (!this.profile.contractProgress || typeof this.profile.contractProgress !== 'object') {
+      this.profile.contractProgress = createInitialContractProgress();
+    }
+
+    const vipMult = this.isVipActive() ? 1.25 : 1.0;
+    const completedContracts = [];
+    let totalMedalsAwarded = 0;
+    let totalTokensAwarded = 0;
+    let totalShardsAwarded = 0;
+    let totalXpAwarded = 0;
+
+    const metricValues = {
+      coolantPurges: Math.max(0, Math.floor(Number(matchStats.coolantPurges ?? matchStats.purges ?? 0))),
+      contrabandAcquired: Math.max(
+        0,
+        Math.floor(
+          Number(
+            matchStats.contrabandAcquired ??
+              matchStats.contrabandStolen ??
+              matchStats.contrabandExtracted ??
+              (matchStats.extractedTempWeaponId ? 1 : 0)
+          )
+        )
+      ),
+      omegaWagerWon: matchStats.omegaWagerWon ? 1 : 0,
+      mechBreachesOrKills: Math.max(
+        0,
+        Math.floor(Number((matchStats.rodeoBreaches ?? 0) + (matchStats.mechKills ?? 0)))
+      ),
+      combosTriggered: Math.max(0, Math.floor(Number(matchStats.combosTriggered ?? matchStats.combos ?? 0))),
+      zpcOrBossScore:
+        Math.max(0, Math.floor(Number(matchStats.zeroPointCores ?? matchStats.zpc ?? 0))) +
+        (matchStats.bossDefeated ? 3 : 0)
+    };
+
+    for (const contract of DAILY_TACTICAL_CONTRACTS) {
+      if (!this.profile.contractProgress[contract.id]) {
+        this.profile.contractProgress[contract.id] = {
+          id: contract.id,
+          progress: 0,
+          target: contract.target,
+          completed: false,
+          completions: 0
+        };
+      }
+      const state = this.profile.contractProgress[contract.id];
+      const delta = metricValues[contract.metric] || 0;
+      if (delta <= 0 || state.completed) continue;
+
+      state.progress = contract.singleMatch
+        ? Math.max(state.progress, Math.min(contract.target, delta))
+        : Math.min(contract.target, state.progress + delta);
+
+      if (state.progress >= contract.target && !state.completed) {
+        state.completed = true;
+        state.completions = (state.completions || 0) + 1;
+
+        const medals = Math.round(contract.rewards.warMedals * vipMult);
+        const xp = Math.round(contract.rewards.xp * vipMult);
+        const tokens = contract.rewards.contrabandTokens || 0;
+        const shards = contract.rewards.relicShards || 0;
+
+        this.profile.currencies.warMedals = Math.min(
+          CURRENCY_CAPS.warMedals,
+          this.profile.currencies.warMedals + medals
+        );
+        this.profile.contrabandTokens = (this.profile.contrabandTokens || 0) + tokens;
+        this.profile.relicShards = (this.profile.relicShards || 0) + shards;
+        this.profile.xp += xp;
+
+        totalMedalsAwarded += medals;
+        totalTokensAwarded += tokens;
+        totalShardsAwarded += shards;
+        totalXpAwarded += xp;
+        completedContracts.push({
+          id: contract.id,
+          name: contract.name,
+          rewardsGranted: { warMedals: medals, contrabandTokens: tokens, relicShards: shards, xp }
+        });
+      }
+    }
+
+    if (completedContracts.length > 0) {
+      this.save();
+    }
+
+    return {
+      completedContracts,
+      totalMedalsAwarded,
+      totalTokensAwarded,
+      totalShardsAwarded,
+      totalXpAwarded,
+      contractProgress: { ...this.profile.contractProgress }
+    };
   }
 
   async syncWithServer(baseUrl = '') {
@@ -1086,19 +1746,21 @@ export class ProfileManager {
     const isSuccess = outcome === 'EXTRACTED' || outcome === 'RAID_CLEARED' || outcome === 'VICTORY';
     const isWiped = outcome === 'SQUAD_WIPED' || outcome === 'DEFEAT';
 
-    const insuranceRate = GAME_CONFIG?.blackboxInsuranceRate ?? 0.35;
+    const vipActive = this.isVipActive() || rewardBundle.isVipPrime === true;
+    const baseInsuranceRate = GAME_CONFIG?.blackboxInsuranceRate ?? 0.35;
+    const insuranceRate = vipActive ? 0.50 : baseInsuranceRate;
+    const vipAccelerator = vipActive && rewardBundle.vipMultiplierAlreadyApplied !== true ? 1.25 : 1.0;
     const weeklyCap = GAME_CONFIG?.weeklyAcCap ?? CURRENCY_CAPS.weeklyEarnedAC;
 
-    const rawXp = Math.max(0, Math.floor(Number(rewardBundle.xp ?? rewardBundle.xpEarned ?? 0)));
+    const rawXp = Math.max(0, Math.round(Number(rewardBundle.xp ?? rewardBundle.xpEarned ?? 0) * vipAccelerator));
     const roleKey = String(rewardBundle.roleId || rewardBundle.role || this.profile.selectedRole || 'BREACHER').toUpperCase();
-    const rawRoleXp = Math.max(0, Math.floor(Number(rewardBundle.roleXp ?? Math.round(rawXp * 0.65))));
+    const rawRoleXp = Math.max(0, Math.round(Number(rewardBundle.roleXp ?? Math.round(rawXp * 0.65))));
 
     let rawScrap = Math.max(0, Math.floor(Number(rewardBundle.salvageScrap ?? rewardBundle.scrap ?? 0)));
     let rawZPC = Math.max(0, Math.floor(Number(rewardBundle.zeroPointCores ?? rewardBundle.zpc ?? 0)));
 
-    // Apply 35% Blackbox Scrap Insurance & physical ZPC loss if bundle passes uninsured wipe numbers
     if (isWiped && rewardBundle.applyBlackboxInsurance === true) {
-      rawScrap = Math.floor(rawScrap * insuranceRate);
+      rawScrap = Math.round(rawScrap * insuranceRate);
       rawZPC = 0;
     } else if (isWiped && rewardBundle.forceKeepZPC !== true && rewardBundle.zeroPointCores === undefined) {
       rawZPC = 0;
@@ -1109,10 +1771,23 @@ export class ProfileManager {
     const grantedAC = Math.min(requestedAC, remainingWeeklyAC);
     const acCappedByWeeklyLimit = requestedAC > grantedAC;
 
-    const rawMedals = Math.max(0, Math.floor(Number(rewardBundle.warMedals ?? rewardBundle.medals ?? 0)));
+    const rawMedals = Math.max(
+      0,
+      Math.round(Number(rewardBundle.warMedals ?? rewardBundle.medals ?? 0) * vipAccelerator)
+    );
     const srDelta = Math.trunc(Number(rewardBundle.srDelta ?? rewardBundle.rankedSRDelta ?? 0));
 
-    // 1. Update XP & Quadratic Account Rank (1..100)
+    // v2.0 Contraband Tokens, Relic Shards & Extracted Temp Weapon banking
+    const bonusTokens = Math.max(
+      0,
+      Math.floor(Number(rewardBundle.contrabandTokens ?? (rewardBundle.omegaWagerWon ? 1 : 0)))
+    );
+    const bonusShards = Math.max(
+      0,
+      Math.floor(Number(rewardBundle.relicShards ?? (rewardBundle.omegaWagerWon ? 1 : 0)))
+    );
+
+    // 1. Update XP & Calibrated ~1.08M Quadratic Account Rank (1..100)
     const previousRank = this.profile.rank;
     this.profile.xp += rawXp;
     const rankState = computeRankStateFromXp(this.profile.xp);
@@ -1142,6 +1817,22 @@ export class ProfileManager {
     );
     this.profile.weeklyEarnedAC = (this.profile.weeklyEarnedAC || 0) + grantedAC;
     this.profile.currencies.aegisCredits += grantedAC;
+    this.profile.contrabandTokens = (this.profile.contrabandTokens || 0) + bonusTokens;
+    this.profile.relicShards = (this.profile.relicShards || 0) + bonusShards;
+
+    if (isSuccess && rewardBundle.extractedTempWeaponId) {
+      this.bankExtractedTempWeapon(
+        rewardBundle.extractedTempWeaponId,
+        rewardBundle.extractedTempWeaponShots ?? null
+      );
+    }
+    if (isSuccess && rewardBundle.bossDefeated && rewardBundle.stageId) {
+      this.unlockMythicRelic(String(rewardBundle.stageId).toLowerCase());
+    }
+    if (rewardBundle.omegaWagerWon) {
+      this._unlockAchievement('ACH_PROTOCOL_OMEGA_GAMBLER');
+      this.unlockMythicRelic('relic_treasury_omega_seal');
+    }
 
     // 4. Update Protocol Trials Ranked SR
     this.profile.rankedSR = Math.max(0, (this.profile.rankedSR || 0) + srDelta);
@@ -1191,7 +1882,12 @@ export class ProfileManager {
         ? BATTLE_SCAR_PATINAS[0].name
         : livePatina.name;
 
-    // 7. Unlock Achievements & Record Match History
+    // 7. Evaluate Daily Tactical Contracts & Achievements
+    const contractEval =
+      rewardBundle.evaluateContracts === false
+        ? null
+        : this.evaluateContracts({ ...rewardBundle, zeroPointCores: rawZPC });
+
     this._evaluateAchievements({ isSuccess, rawZPC, currentRankTier });
 
     const historyEntry = {
@@ -1200,11 +1896,15 @@ export class ProfileManager {
       outcome,
       roleId: roleKey,
       frameId: frameKey,
+      vipActive,
+      omegaWagerWon: Boolean(rewardBundle.omegaWagerWon),
       xpGranted: rawXp,
       scrapGranted: rawScrap,
       zpcGranted: rawZPC,
       acGranted: grantedAC,
       warMedalsGranted: rawMedals,
+      contrabandTokensGranted: bonusTokens,
+      relicShardsGranted: bonusShards,
       srDelta,
       rankedSR: this.profile.rankedSR
     };
@@ -1217,6 +1917,8 @@ export class ProfileManager {
 
     return {
       outcome,
+      vipActive,
+      blackboxInsuranceRate: insuranceRate,
       xpGranted: rawXp,
       previousRank,
       newRank: this.profile.rank,
@@ -1229,6 +1931,9 @@ export class ProfileManager {
       acCappedByWeeklyLimit,
       weeklyEarnedAC: this.profile.weeklyEarnedAC,
       warMedalsGranted: rawMedals,
+      contrabandTokensGranted: bonusTokens,
+      relicShardsGranted: bonusShards,
+      completedContracts: contractEval ? contractEval.completedContracts : [],
       srDelta,
       newRankedSR: this.profile.rankedSR,
       rankTier: currentRankTier,
@@ -1243,7 +1948,6 @@ export class ProfileManager {
     }
     const normalizedSlot = normalizeSlotName(slot);
 
-    // Unequip support
     if (!attachmentId || attachmentId === 'none') {
       if (this.profile.equippedAttachments[weaponId] && normalizedSlot) {
         delete this.profile.equippedAttachments[weaponId][normalizedSlot];
@@ -1327,7 +2031,6 @@ export class ProfileManager {
       };
     }
 
-    // Deduct strictly earned combat currencies (NEVER Aegis Credits!)
     this.profile.currencies.salvageScrap -= mod.costScrap;
     this.profile.currencies.zeroPointCores -= mod.costZPC;
     this.profile.unlockedHangarModules[frameKey].push(mod.id);
@@ -1392,7 +2095,7 @@ export class ProfileManager {
       if (m.thermalVision) thermalVision = true;
     }
 
-    // Strict Zero-Sum Sidegrade Invariant: damage, RPM, and AP tier never inflate!
+    // Strict Zero-Sum Permanent Weapon Invariant: damage, RPM, and AP tier never inflate!
     const baseDamage = Number(resolvedBase.damage ?? 28);
     const baseRpm = Number(resolvedBase.rpm ?? 600);
     const baseAp = Number(resolvedBase.ap ?? 2);
@@ -1511,8 +2214,8 @@ export class ProfileManager {
   }
 }
 
-// Reference imports to ensure tree-shakers / linters see clean constants linkage
 export const PROGRESSION_CONSTANTS_LINK = Object.freeze({
   rolesCount: ROLES ? Object.keys(ROLES).length : 4,
-  framesCount: FRAMES ? Object.keys(FRAMES).length : 4
+  framesCount: FRAMES ? Object.keys(FRAMES).length : 4,
+  rank100CumulativeXp: getCumulativeXpForRank(100)
 });
